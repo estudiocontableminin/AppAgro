@@ -13,6 +13,6 @@ Aplicación de gestión agropecuaria para Sucesión Indivisa y Sol Negro.
 - Framework preset: Vite
 - Build command: `npm run build`
 - Build output directory: `dist`
-- Variables: `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`
+- Variables: `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`
 
 Nunca publiques una clave `service_role` en Cloudflare Pages ni en el frontend.
