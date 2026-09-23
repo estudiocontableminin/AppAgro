@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, ChevronDown, LayoutDashboard, LogOut, Menu, Settings, Users, Warehouse, X } from 'lucide-react'
+import { ArrowLeftRight, Building2, ChevronDown, LayoutDashboard, LogOut, Menu, Settings, Users, Warehouse, X } from 'lucide-react'
 import { Logo, NOMBRE_APP } from './Logo'
 import { supabase } from '../lib/supabase'
 import { navegar, useRuta } from '../lib/hooks'
@@ -9,8 +9,9 @@ import { Existencias } from '../modules/existencias/Existencias'
 import { Socios } from '../modules/socios/Socios'
 import { Arrendamientos } from '../modules/arrendamientos/Arrendamientos'
 import { Configuracion } from '../modules/config/Configuracion'
+import { EntreEmpresas } from '../modules/empresas/EntreEmpresas'
 
-type Modulo = 'inicio' | 'existencias' | 'socios' | 'arrendamientos' | 'configuracion'
+type Modulo = 'inicio' | 'existencias' | 'socios' | 'empresas' | 'arrendamientos' | 'configuracion'
 
 export function AppShell() {
   const { perfil, empresas, empresa, seleccion, setSeleccion } = useApp()
@@ -30,6 +31,7 @@ export function AppShell() {
     { id: 'inicio', icon: LayoutDashboard, texto: 'Inicio' },
     { id: 'existencias', icon: Warehouse, texto: 'Existencias' },
     { id: 'socios', icon: Users, texto: 'Cuentas corrientes' },
+    { id: 'empresas', icon: ArrowLeftRight, texto: 'Entre empresas' },
     { id: 'arrendamientos', icon: Building2, texto: 'Arrendamientos' },
   ]
 
@@ -110,6 +112,7 @@ export function AppShell() {
           {modulo === 'inicio' && <Inicio />}
           {modulo === 'existencias' && <Existencias seccion={ruta[1]} />}
           {modulo === 'socios' && <Socios seccion={ruta[1]} id={ruta[2]} />}
+          {modulo === 'empresas' && <EntreEmpresas />}
           {modulo === 'arrendamientos' && <Arrendamientos seccion={ruta[1]} />}
           {modulo === 'configuracion' && <Configuracion seccion={ruta[1]} />}
         </div>

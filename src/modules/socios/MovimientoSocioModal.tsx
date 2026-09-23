@@ -27,6 +27,7 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
     lado: existente ? (Number(existente.debe) !== 0 ? 'debe' : 'haber') : 'debe',
     importe: existente ? String(Math.abs(Number(existente.debe) || Number(existente.haber))) : '',
     forma_pago: existente?.forma_pago ?? '',
+    pagado_por: existente?.pagado_por_empresa_id ?? '',
     concepto: existente?.concepto ?? '',
     comprobante: existente?.comprobante ?? '',
     observaciones: existente?.observaciones ?? '',
@@ -88,6 +89,8 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
         ...base,
         entidad_id: entidadId,
         forma_pago: f.forma_pago || null,
+        // Si pagó otra empresa del grupo, se genera sola la deuda en "Entre empresas".
+        pagado_por_empresa_id: lado === 'haber' && f.pagado_por && f.pagado_por !== f.empresa_id ? f.pagado_por : null,
         debe: lado === 'debe' ? monto : 0,
         haber: lado === 'haber' ? monto : 0,
       }
@@ -215,6 +218,21 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
                   </option>
                 ))}
             </select>
+          </label>
+        )}
+        {!esEndoso && lado === 'haber' && (
+          <label>
+            Pagado por
+            <select value={f.pagado_por || f.empresa_id} onChange={(e) => set({ pagado_por: e.target.value })}>
+              {empresas.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.id === f.empresa_id ? `${e.nombre} (la misma empresa)` : e.nombre}
+                </option>
+              ))}
+            </select>
+            <small className="field-help">
+              {f.pagado_por && f.pagado_por !== f.empresa_id ? 'Se registra automáticamente la deuda entre empresas.' : 'Si pagó la otra empresa del grupo, elegila acá.'}
+            </small>
           </label>
         )}
         <label>

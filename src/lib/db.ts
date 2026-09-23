@@ -107,6 +107,8 @@ export type MovimientoSocio = {
   debe: number
   haber: number
   grupo_id: string | null
+  pagado_por_empresa_id: string | null
+  pagado_por: string | null
   observaciones: string | null
   estado: Estado
   motivo_anulacion: string | null
@@ -149,16 +151,22 @@ export type Contrato = {
   superficie_ha: number | null
   qq_por_ha: number | null
   toneladas_anuales: number
+  unidad: Unidad
+  servicio_riego: boolean
   cultivo_id: string | null
   fecha_inicio: string
   fecha_fin: string
   condiciones: string | null
   activo: boolean
 }
+// Unidad en que se pactó el contrato; internamente todo se guarda en toneladas.
+export type Unidad = 't' | 'qq'
+export type ConceptoCobro = 'arrendamiento' | 'riego' | 'otro'
 export type Cobro = {
   id: string
   contrato_id: string
   periodo_desde: string
+  concepto: ConceptoCobro
   fecha: string
   fecha_cobro: string | null
   via_id: number
@@ -174,7 +182,18 @@ export type Cobro = {
   estado: Estado
   motivo_anulacion: string | null
 }
-export type Ajuste = { id: string; contrato_id: string; fecha: string; toneladas: number; concepto: string; estado: Estado; motivo_anulacion: string | null }
+export type MotivoAjuste = 'mala_campania' | 'adicional' | 'otro'
+export type Ajuste = {
+  id: string
+  contrato_id: string
+  fecha: string
+  toneladas: number
+  concepto: string
+  periodo_desde: string | null
+  motivo: MotivoAjuste
+  estado: Estado
+  motivo_anulacion: string | null
+}
 export type PeriodoContrato = {
   contrato_id: string
   empresa_id: string
@@ -182,6 +201,8 @@ export type PeriodoContrato = {
   hasta: string
   periodo: string
   pactado_t: number
+  ajustes_t: number
+  a_cobrar_t: number
   cobrado_via1_t: number
   cobrado_via2_t: number
   cobrado_t: number
@@ -190,6 +211,28 @@ export type PeriodoContrato = {
   neto: number
   recibido: number
   facturado_sin_cobrar: number
+  riego_facturado: number
+  riego_neto: number
+}
+
+export type TipoMovimientoEmpresa = 'pago_por_cuenta' | 'prestamo' | 'venta_grano' | 'servicio' | 'devolucion' | 'otro'
+export type MovimientoEmpresa = {
+  id: string
+  fecha: string
+  acreedora_id: string
+  deudora_id: string
+  acreedora: string
+  deudora: string
+  importe: number
+  tipo: TipoMovimientoEmpresa
+  concepto: string | null
+  comprobante: string | null
+  observaciones: string | null
+  movimiento_socio_id: string | null
+  estado: Estado
+  motivo_anulacion: string | null
+  created_at: string
+  creado_por_email: string | null
 }
 export type ParametroRetencion = { id: string; vigencia_desde: string; alicuota: number; minimo_no_sujeto: number; observaciones: string | null }
 export type Ejercicio = { id: string; empresa_id: string; anio: number; estado: 'abierto' | 'cerrado'; updated_at: string }

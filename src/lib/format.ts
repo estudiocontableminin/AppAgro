@@ -14,6 +14,8 @@ export const quintales = (v: unknown) => `${n2.format(aNumero(v))} qq`
 // Cantidades ya expresadas en toneladas (arrendamientos). 1 t = 10 qq.
 export const tn = (v: unknown) => `${n3.format(aNumero(v))} t`
 export const tnYqq = (v: unknown) => `${n3.format(aNumero(v))} t · ${n0.format(aNumero(v) * 10)} qq`
+// Muestra toneladas en la unidad del contrato (qq o t).
+export const enUnidad = (t: unknown, unidad: 't' | 'qq') => (unidad === 'qq' ? `${n2.format(aNumero(t) * 10)} qq` : `${n3.format(aNumero(t))} t`)
 export const mesAnio = (v: string) => `${MESES[Number(v.slice(5, 7)) - 1]?.slice(0, 3)} ${v.slice(0, 4)}`
 export const pesos = (v: unknown) => `$ ${n2.format(aNumero(v))}`
 export const numero = (v: unknown, decimales = 2) => num(decimales).format(aNumero(v))

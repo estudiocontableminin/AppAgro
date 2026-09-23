@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
-import type { Cobro, ParametroRetencion, PeriodoContrato } from '../../lib/db'
-import { fecha as fmtFecha, hoy, pesos, tn } from '../../lib/format'
+import type { Cobro, ConceptoCobro, ParametroRetencion, PeriodoContrato } from '../../lib/db'
+import { enUnidad, fecha as fmtFecha, hoy, pesos } from '../../lib/format'
 import { avisar, Modal } from '../../components/ui'
 import type { ContratoConNombre } from './Cobros'
 
 type Props = { contratos: ContratoConNombre[]; existente?: Cobro; anio: number; onCerrar: () => void; onGuardado: () => void }
 
-const redondear = (n: number) => Math.round(n * 100) / 100
+const redondear = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d
+
+export const CONCEPTOS: Record<ConceptoCobro, string> = { arrendamiento: 'Arrendamiento', riego: 'Servicio de riego', otro: 'Otro concepto' }
 
 // Retención sugerida RG 830: (bruto − mínimo no sujeto) × alícuota, nunca negativa.
 // Es una sugerencia por pago; el importe final se corrige con el del certificado de retención.
@@ -20,14 +22,19 @@ export function calcularRetencion(bruto: number, param: ParametroRetencion | und
 
 export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }: Props) {
   const { vias } = useApp()
+  const contratoInicial = contratos.find((c) => c.id === existente?.contrato_id)
+  // Cantidad y precio se cargan en la unidad del contrato (qq o t); se guardan en toneladas.
+  const factor = (unidad: string | undefined) => (unidad === 'qq' ? 10 : 1)
+  const fi = factor(contratoInicial?.unidad)
   const [f, setF] = useState({
     contrato_id: existente?.contrato_id ?? '',
+    concepto: existente?.concepto ?? ('arrendamiento' as ConceptoCobro),
     periodo_desde: existente?.periodo_desde ?? '',
     fecha: existente?.fecha ?? (hoy().startsWith(String(anio)) ? hoy() : `${anio}-12-31`),
     fecha_cobro: existente?.fecha_cobro ?? '',
     via_id: String(existente?.via_id ?? 1),
-    toneladas: existente ? String(existente.toneladas) : '',
-    precio_tn: existente ? String(existente.precio_tn) : '',
+    cantidad: existente && Number(existente.toneladas) ? String(redondear(Number(existente.toneladas) * fi, 3)) : '',
+    precio: existente && Number(existente.precio_tn) ? String(redondear(Number(existente.precio_tn) / fi)) : '',
     importe_bruto: existente ? String(existente.importe_bruto) : '',
     alicuota_retencion: existente ? String(existente.alicuota_retencion) : '',
     retencion_ganancias: existente ? String(existente.retencion_ganancias) : '',
@@ -38,6 +45,11 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
   // Si el usuario edita a mano el bruto o la retención, dejamos de recalcularlos.
   const [brutoManual, setBrutoManual] = useState(Boolean(existente))
   const [retencionManual, setRetencionManual] = useState(Boolean(existente))
+
+  const contrato = contratos.find((c) => c.id === f.contrato_id)
+  const unidad = contrato?.unidad ?? 't'
+  const nombreUnidad = unidad === 'qq' ? 'quintales' : 'toneladas'
+  const esGrano = f.concepto === 'arrendamiento'
 
   const { datos } = useDatos(async () => {
     const [p, per] = await Promise.all([
@@ -51,7 +63,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
 
   const recalcular = (c: typeof f, bm = brutoManual, rm = retencionManual) => {
     const r = { ...c }
-    if (!bm) r.importe_bruto = c.toneladas && c.precio_tn ? String(redondear(Number(c.toneladas) * Number(c.precio_tn))) : ''
+    if (!bm && r.concepto === 'arrendamiento') r.importe_bruto = c.cantidad && c.precio ? String(redondear(Number(c.cantidad) * Number(c.precio))) : ''
     const param = vigente(r.fecha)
     if (!rm) {
       r.alicuota_retencion = param ? String(param.alicuota) : '0'
@@ -63,7 +75,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
 
   // Año de contrato sugerido: el más antiguo ya iniciado que todavía tiene pendiente.
   const periodos = datos?.periodos ?? []
-  const sugerido = periodos.find((p) => p.desde <= hoy() && Number(p.pactado_t) - Number(p.cobrado_t) > 0)?.desde ?? periodos[0]?.desde ?? ''
+  const sugerido = periodos.find((p) => p.desde <= hoy() && Number(p.a_cobrar_t) - Number(p.cobrado_t) > 0)?.desde ?? periodos[0]?.desde ?? ''
   const periodo = f.periodo_desde || sugerido
 
   const neto = Number(f.importe_bruto || 0) - Number(f.retencion_ganancias || 0)
@@ -71,8 +83,8 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
   const param = vigente(f.fecha)
 
   const guardar = async () => {
-    if (!(Number(f.toneladas) > 0)) {
-      avisar('Las toneladas deben ser mayores a cero.', 'error')
+    if (esGrano && !(Number(f.cantidad) > 0)) {
+      avisar(`Ingresá los ${nombreUnidad} cobrados.`, 'error')
       return false
     }
     if (!periodo) {
@@ -83,14 +95,16 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
       avisar('La retención no puede superar el importe facturado.', 'error')
       return false
     }
+    const fu = factor(unidad)
     const registro = {
       contrato_id: f.contrato_id,
+      concepto: f.concepto,
       periodo_desde: periodo,
       fecha: f.fecha,
       fecha_cobro: f.fecha_cobro || null,
       via_id: Number(f.via_id),
-      toneladas: Number(f.toneladas),
-      precio_tn: Number(f.precio_tn || 0),
+      toneladas: esGrano ? redondear(Number(f.cantidad) / fu, 3) : 0,
+      precio_tn: esGrano ? redondear(Number(f.precio || 0) * fu) : 0,
       importe_bruto: Number(f.importe_bruto || 0),
       alicuota_retencion: Number(f.alicuota_retencion || 0),
       retencion_ganancias: Number(f.retencion_ganancias || 0),
@@ -114,7 +128,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
       <div className="form-grid">
         <label className="span-2">
           Contrato *
-          <select required value={f.contrato_id} onChange={(e) => set({ contrato_id: e.target.value, periodo_desde: '' })}>
+          <select required value={f.contrato_id} disabled={Boolean(existente)} onChange={(e) => set({ contrato_id: e.target.value, periodo_desde: '' })}>
             <option value="">Seleccionar…</option>
             {contratos
               .filter((c) => c.activo || c.id === f.contrato_id)
@@ -126,21 +140,23 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
           </select>
         </label>
         <label>
-          Año de contrato que cancela *
-          <select required value={periodo} onChange={(e) => set({ periodo_desde: e.target.value })} disabled={!f.contrato_id}>
-            {periodos.map((p) => (
-              <option key={p.desde} value={p.desde}>
-                {p.periodo} · pendiente {tn(Number(p.pactado_t) - Number(p.cobrado_t))}
-              </option>
-            ))}
+          Concepto *
+          <select value={f.concepto} onChange={(e) => set({ concepto: e.target.value as ConceptoCobro })}>
+            {Object.entries(CONCEPTOS)
+              .filter(([id]) => id !== 'riego' || contrato?.servicio_riego || f.concepto === 'riego')
+              .map(([id, t]) => (
+                <option key={id} value={id}>
+                  {t}
+                </option>
+              ))}
           </select>
         </label>
         <label>
-          Vía *
-          <select value={f.via_id} onChange={(e) => set({ via_id: e.target.value })}>
-            {vias.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.nombre}
+          Año de contrato *
+          <select required value={periodo} onChange={(e) => set({ periodo_desde: e.target.value })} disabled={!f.contrato_id}>
+            {periodos.map((p) => (
+              <option key={p.desde} value={p.desde}>
+                {p.periodo} · pendiente {enUnidad(Number(p.a_cobrar_t) - Number(p.cobrado_t), unidad)}
               </option>
             ))}
           </select>
@@ -156,15 +172,29 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
           <small className="field-help">Vacía = facturado pendiente de cobro.</small>
         </label>
         <label>
-          Toneladas *
-          <input type="number" min="0.001" step="0.001" required value={f.toneladas} onChange={(e) => set({ toneladas: e.target.value })} />
+          Vía *
+          <select value={f.via_id} onChange={(e) => set({ via_id: e.target.value })}>
+            {vias.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.nombre}
+              </option>
+            ))}
+          </select>
         </label>
+        {esGrano && (
+          <>
+            <label>
+              {unidad === 'qq' ? 'Quintales' : 'Toneladas'} *
+              <input type="number" min="0.001" step="0.001" required value={f.cantidad} onChange={(e) => set({ cantidad: e.target.value })} />
+            </label>
+            <label>
+              Precio por {unidad === 'qq' ? 'quintal' : 'tonelada'} ($) *
+              <input type="number" min="0" step="0.01" required value={f.precio} onChange={(e) => set({ precio: e.target.value })} />
+            </label>
+          </>
+        )}
         <label>
-          Precio por tonelada ($) *
-          <input type="number" min="0" step="0.01" required value={f.precio_tn} onChange={(e) => set({ precio_tn: e.target.value })} />
-        </label>
-        <label>
-          A facturar ($) *
+          {esGrano ? 'A facturar ($) *' : 'Importe ($) *'}
           <input
             type="number"
             min="0"
@@ -176,15 +206,17 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
               setF((x) => recalcular({ ...x, importe_bruto: e.target.value }, true))
             }}
           />
-          <small className="field-help">
-            {brutoManual ? (
-              <button type="button" className="link" onClick={() => (setBrutoManual(false), setF((x) => recalcular(x, false)))}>
-                Recalcular t × precio
-              </button>
-            ) : (
-              'Calculado: toneladas × precio'
-            )}
-          </small>
+          {esGrano && (
+            <small className="field-help">
+              {brutoManual ? (
+                <button type="button" className="link" onClick={() => (setBrutoManual(false), setF((x) => recalcular(x, false)))}>
+                  Recalcular cantidad × precio
+                </button>
+              ) : (
+                'Calculado: cantidad × precio'
+              )}
+            </small>
+          )}
         </label>
       </div>
 
@@ -223,7 +255,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
           {param
             ? `Parámetros vigentes desde ${fmtFecha(param.vigencia_desde)}: alícuota ${param.alicuota} %, mínimo no sujeto ${pesos(param.minimo_no_sujeto)}.`
             : 'No hay parámetros de retención cargados (Configuración → Retenciones RG 830). Ingresá la retención manualmente.'}{' '}
-          Si el certificado indica otro importe, corregilo acá.
+          Si no hubo retención (por ejemplo, un cobro sin factura), dejala en cero.
           {retencionManual && (
             <>
               {' '}

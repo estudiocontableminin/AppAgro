@@ -4,10 +4,10 @@ import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
 import type { Arrendatario, Campo, Cobro, Contrato } from '../../lib/db'
-import { fecha, pesos, porcentaje, sumar, tn } from '../../lib/format'
+import { enUnidad, fecha, pesos, porcentaje, sumar, tn } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { AnularModal, avisar, Cargando, Card, ErrorCarga, EstadoPill, Vacio } from '../../components/ui'
-import { CobroModal } from './CobroModal'
+import { CobroModal, CONCEPTOS } from './CobroModal'
 
 export type ContratoConNombre = Contrato & { nombre: string }
 
@@ -53,6 +53,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
   if (!datos) return null
 
   const nombre = (id: string) => datos.contratos.find((c) => c.id === id)?.nombre ?? ''
+  const unidadDe = (id: string) => datos.contratos.find((c) => c.id === id)?.unidad ?? 't'
   const filas = datos.cobros.filter(
     (c) => (anulados || c.estado === 'vigente') && (!contrato || c.contrato_id === contrato) && (!via || c.via_id === Number(via)) && (!soloPendientes || !c.fecha_cobro),
   )
@@ -76,6 +77,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
         { titulo: 'Fecha de emisión', valor: (c: Cobro) => fecha(c.fecha) },
         { titulo: 'Fecha de cobro', valor: (c) => fecha(c.fecha_cobro) },
         { titulo: 'Contrato', valor: (c) => nombre(c.contrato_id) },
+        { titulo: 'Concepto', valor: (c) => CONCEPTOS[c.concepto] },
         { titulo: 'Año de contrato', valor: (c) => periodoTexto(c.periodo_desde) },
         { titulo: 'Vía', valor: (c) => nombreVia(c.via_id) },
         { titulo: 'Toneladas', valor: (c) => Number(c.toneladas) },
@@ -150,8 +152,8 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
                 <tr>
                   <th>Emisión / cobro</th>
                   <th>Contrato</th>
-                  <th className="right">Toneladas</th>
-                  <th className="right">Precio / t</th>
+                  <th className="right">Cantidad</th>
+                  <th className="right">Precio</th>
                   <th className="right">A facturar</th>
                   <th className="right">Retención</th>
                   <th className="right">Neto</th>
@@ -171,13 +173,14 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
                       <td>
                         <b>{nombre(c.contrato_id)}</b> <EstadoPill estado={c.estado} />
                         <small className="muted block">
+                          {c.concepto !== 'arrendamiento' && <b>{CONCEPTOS[c.concepto]} · </b>}
                           Año {periodoTexto(c.periodo_desde)} · <span className={`pill via${c.via_id}`}>{nombreVia(c.via_id)}</span>
                         </small>
                         {c.comprobante && <small className="muted block">Comp.: {c.comprobante}</small>}
                         {c.motivo_anulacion && <small className="muted block">Anulado: {c.motivo_anulacion}</small>}
                       </td>
-                      <td className="right num">{tn(c.toneladas)}</td>
-                      <td className="right num">{pesos(c.precio_tn)}</td>
+                      <td className="right num">{Number(c.toneladas) ? enUnidad(c.toneladas, unidadDe(c.contrato_id)) : '—'}</td>
+                      <td className="right num">{Number(c.precio_tn) ? `${pesos(unidadDe(c.contrato_id) === 'qq' ? Number(c.precio_tn) / 10 : c.precio_tn)} / ${unidadDe(c.contrato_id)}` : '—'}</td>
                       <td className="right num">{pesos(c.importe_bruto)}</td>
                       <td className="right num warning">
                         {pesos(c.retencion_ganancias)}
@@ -210,7 +213,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
                 <tr>
                   <td colSpan={2}>Total</td>
                   <td className="right num">{tn(sumar(vigentes, (c) => c.toneladas))}</td>
-                  <td className="right num">{sumar(vigentes, (c) => c.toneladas) ? pesos(sumar(vigentes, (c) => c.importe_bruto) / sumar(vigentes, (c) => c.toneladas)) : ''}</td>
+                  <td className="right num">{sumar(vigentes, (c) => c.toneladas) ? `${pesos(sumar(vigentes.filter((c) => c.concepto === 'arrendamiento'), (c) => c.importe_bruto) / sumar(vigentes, (c) => c.toneladas))} / t` : ''}</td>
                   <td className="right num">{pesos(sumar(vigentes, (c) => c.importe_bruto))}</td>
                   <td className="right num">{pesos(sumar(vigentes, (c) => c.retencion_ganancias))}</td>
                   <td className="right num">{pesos(sumar(vigentes, (c) => c.importe_neto))}</td>

@@ -88,6 +88,7 @@ export function CuentaSocio({ socioId }: { socioId: string }) {
         { titulo: 'Concepto', valor: (m) => m.concepto },
         { titulo: 'Comprobante', valor: (m) => m.comprobante },
         { titulo: 'Forma de pago', valor: (m) => (m.forma_pago ? FORMAS_PAGO[m.forma_pago] : '') },
+        { titulo: 'Pagado por', valor: (m) => m.pagado_por },
         { titulo: 'Debe (facturado)', valor: (m) => Number(m.debe) || null },
         { titulo: 'Haber (cobrado)', valor: (m) => Number(m.haber) || null },
         { titulo: 'Saldo', valor: (m) => (m.saldo === null ? null : Number(m.saldo)) },
@@ -198,6 +199,7 @@ export function CuentaSocio({ socioId }: { socioId: string }) {
                       {m.concepto && <small className="muted block">{m.concepto}</small>}
                       {m.comprobante && <small className="muted block">Comp.: {m.comprobante}</small>}
                       {m.forma_pago && <small className="muted block">{FORMAS_PAGO[m.forma_pago]}</small>}
+                      {m.pagado_por && m.pagado_por_empresa_id !== m.empresa_id && <small className="muted block">Pagado por {m.pagado_por} (genera deuda entre empresas)</small>}
                       {m.observaciones && <small className="muted block">{m.observaciones}</small>}
                       {m.motivo_anulacion && <small className="muted block">Anulado: {m.motivo_anulacion}</small>}
                       <small className="muted block" title={fechaHora(m.created_at)}>
