@@ -1,28 +1,62 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import './App.css'
-import { supabase } from './lib/supabase'
-import { AuthScreen } from './components/AuthScreen'
+import { configurado, supabase } from './lib/supabase'
+import type { Perfil } from './lib/db'
+import { AccesoPendiente, AuthScreen, NuevaContrasena, SinConfiguracion } from './components/AuthScreen'
 import { AppShell } from './components/AppShell'
+import { AppProvider } from './context/AppContext'
+import { Avisos } from './components/ui'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
-  // Sin credenciales de Supabase la app arranca directo en modo demostración.
-  const [ready, setReady] = useState(!supabase)
+  const [perfil, setPerfil] = useState<Perfil | null>(null)
+  const [listo, setListo] = useState(false)
+  const [recuperando, setRecuperando] = useState(false)
 
   useEffect(() => {
-    if (!supabase) return
+    if (!configurado) return
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
-      setReady(true)
+      if (!data.session) setListo(true)
     })
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    } = supabase.auth.onAuthStateChange((evento, nueva) => {
+      if (evento === 'PASSWORD_RECOVERY') setRecuperando(true)
+      setSession(nueva)
+      if (!nueva) {
+        setPerfil(null)
+        setListo(true)
+      }
+    })
     return () => subscription.unsubscribe()
   }, [])
 
-  if (!ready) return <div className="loading-screen">Conectando con App Agro…</div>
-  if (supabase && !session) return <AuthScreen />
-  return <AppShell onSignOut={() => supabase?.auth.signOut()} />
+  const usuarioId = session?.user.id
+  useEffect(() => {
+    if (!usuarioId) return
+    supabase
+      .from('perfiles')
+      .select('*')
+      .eq('id', usuarioId)
+      .single()
+      .then(({ data }) => {
+        setPerfil(data as Perfil | null)
+        setListo(true)
+      })
+  }, [usuarioId])
+
+  if (!configurado) return <SinConfiguracion />
+  if (!listo) return <div className="loading-screen">Conectando con App Agro…</div>
+  if (recuperando && session) return <NuevaContrasena onListo={() => setRecuperando(false)} />
+  if (!session) return <AuthScreen />
+  if (!perfil?.activo) return <AccesoPendiente email={session.user.email ?? ''} />
+
+  return (
+    <AppProvider perfil={perfil}>
+      <AppShell />
+      <Avisos />
+    </AppProvider>
+  )
 }

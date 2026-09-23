@@ -1,0 +1,193 @@
+import { Building2, Layers, Scale, Warehouse } from 'lucide-react'
+import { useApp } from '../context/AppContext'
+import { supabase } from '../lib/supabase'
+import { navegar, useDatos } from '../lib/hooks'
+import type { MovimientoStock, ResumenContrato, SaldoSocio, StockFila } from '../lib/db'
+import { fecha, kg, pesos, quintales, sumar, toneladas } from '../lib/format'
+import { Metric } from '../components/Metric'
+import { PageHeading } from '../components/PageHeading'
+import { Cargando, Card, Vacio } from '../components/ui'
+import { agrupar, TIPOS_OPERACION } from './existencias/stock'
+import { textoSaldo } from './socios/Socios'
+
+const anio = new Date().getFullYear()
+
+export function Inicio() {
+  const { perfil, empresa, empresas, vias, campanias, cultivos } = useApp()
+  const empSocios = empresa ? (empresa.usa_socios ? empresa : null) : empresas.find((e) => e.usa_socios)
+  const empArriendo = empresa ? (empresa.usa_arrendamientos ? empresa : null) : empresas.find((e) => e.usa_arrendamientos)
+
+  const { datos } = useDatos(async () => {
+    let qs = supabase.from('v_stock').select('*')
+    let qm = supabase.from('v_movimientos_stock').select('*').eq('estado', 'vigente').order('created_at', { ascending: false }).limit(6)
+    if (empresa) {
+      qs = qs.eq('empresa_id', empresa.id)
+      qm = qm.eq('empresa_id', empresa.id)
+    }
+    const [stock, movs, socios, arriendos] = await Promise.all([
+      qs,
+      qm,
+      empSocios ? supabase.from('v_saldos_socios').select('*').eq('empresa_id', empSocios.id).order('nombre') : Promise.resolve({ data: [] }),
+      empArriendo ? supabase.rpc('resumen_arrendamientos', { p_empresa: empArriendo.id, p_anio: anio }) : Promise.resolve({ data: [] }),
+    ])
+    return {
+      stock: (stock.data as StockFila[]) ?? [],
+      movs: (movs.data as MovimientoStock[]) ?? [],
+      socios: (socios.data as SaldoSocio[]) ?? [],
+      arriendos: (arriendos.data as ResumenContrato[]) ?? [],
+    }
+  }, [empresa?.id])
+
+  const saludo = new Date().getHours() < 13 ? 'Buen día' : new Date().getHours() < 20 ? 'Buenas tardes' : 'Buenas noches'
+  const nombre = perfil.nombre?.split(' ')[0] ?? ''
+
+  if (!datos) return <Cargando />
+
+  const total = sumar(datos.stock, (f) => f.kg)
+  const porEmpresa = agrupar(datos.stock, (f) => f.empresa_id, (f) => f.empresa)
+  const saldoSocios = sumar(datos.socios, (s) => s.saldo)
+  const pendiente = sumar(datos.arriendos, (a) => a.pendiente)
+  const sinConfigurar = campanias.length === 0 || cultivos.length === 0
+
+  return (
+    <>
+      <PageHeading eyebrow={`RESUMEN · ${empresa ? empresa.nombre.toUpperCase() : 'VISTA CONSOLIDADA'}`} title={`${saludo}${nombre ? `, ${nombre}` : ''}`} sub="Así está la operación al día de hoy." />
+
+      {sinConfigurar && (
+        <Card titulo="Primeros pasos" detalle="La aplicación está vacía. Para empezar a cargar datos:" className="mb">
+          <ol className="steps">
+            <li className={campanias.length ? 'done' : ''}>
+              Cargá las campañas en <button className="link" onClick={() => navegar('configuracion/campanias')}>Configuración → Campañas</button>.
+            </li>
+            <li className={cultivos.length ? 'done' : ''}>
+              Cargá los cultivos en <button className="link" onClick={() => navegar('configuracion/cultivos')}>Configuración → Cultivos</button>.
+            </li>
+            <li>Opcional: renombrá las vías en <button className="link" onClick={() => navegar('configuracion/vias')}>Configuración → Vías</button>.</li>
+            <li>Elegí una empresa arriba y cargá sus silos en Existencias → Silos y ubicaciones.</li>
+            <li>Sol Negro: cargá los socios. Sucesión: cargá arrendatarios, campos y contratos.</li>
+          </ol>
+        </Card>
+      )}
+
+      <section className="metrics">
+        <Metric icon={<Warehouse />} label="Stock total (ambas vías)" value={toneladas(total)} detail={empresa ? empresa.nombre : 'Ambas empresas'} tone="green" />
+        {vias.map((v, i) => (
+          <Metric key={v.id} icon={<Layers />} label={v.nombre} value={toneladas(sumar(datos.stock.filter((f) => f.via_id === v.id), (f) => f.kg))} detail="Stock asignado" tone={i === 0 ? 'amber' : 'blue'} />
+        ))}
+        {empSocios && <Metric icon={<Scale />} label="Saldo socios" value={pesos(saldoSocios)} detail={`${empSocios.nombre} · ${textoSaldo(saldoSocios)}`} tone="blue" />}
+        {empArriendo && <Metric icon={<Building2 />} label={`Arrendamientos ${anio}`} value={quintales(pendiente)} detail="Pendiente de cobro" tone="purple" />}
+      </section>
+
+      <section className="two-col">
+        <Card titulo="Stock por empresa y vía" acciones={<button className="text-button" onClick={() => navegar('existencias')}>Ver detalle</button>} className="table-card">
+          {porEmpresa.length === 0 ? (
+            <Vacio titulo="Sin silos cargados" />
+          ) : (
+            <div className="table-wrap">
+              <table className="compact">
+                <thead>
+                  <tr>
+                    <th>Empresa</th>
+                    {vias.map((v) => (
+                      <th key={v.id} className="right">
+                        {v.nombre}
+                      </th>
+                    ))}
+                    <th className="right">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {porEmpresa.map((g) => (
+                    <tr key={g.clave}>
+                      <td>
+                        <b>{g.etiqueta}</b>
+                      </td>
+                      {vias.map((v) => (
+                        <td key={v.id} className="right num">
+                          {toneladas(g.porVia[v.id] ?? 0)}
+                        </td>
+                      ))}
+                      <td className="right num">
+                        <b>{toneladas(g.total)}</b>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Card titulo="Últimos movimientos de stock" className="table-card">
+          {datos.movs.length === 0 ? (
+            <Vacio titulo="Sin movimientos" />
+          ) : (
+            datos.movs.map((m) => (
+              <div className="activity" key={m.id}>
+                <div>
+                  <b>
+                    {TIPOS_OPERACION[m.tipo]} · {m.silo}
+                  </b>
+                  <span>
+                    {fecha(m.fecha)} · {m.via}
+                    {!empresa && ` · ${m.empresa}`}
+                  </span>
+                </div>
+                <strong className={Number(m.cantidad_kg) < 0 ? 'warning' : ''}>{kg(m.cantidad_kg)}</strong>
+              </div>
+            ))
+          )}
+        </Card>
+
+        {empSocios && (
+          <Card titulo={`Saldos de socios · ${empSocios.nombre}`} className="table-card">
+            {datos.socios.length === 0 ? (
+              <Vacio titulo="Sin socios cargados" />
+            ) : (
+              datos.socios.map((s) => (
+                <div className="activity" key={s.socio_id}>
+                  <div>
+                    <b>{s.nombre}</b>
+                    <span>{textoSaldo(Number(s.saldo))}</span>
+                  </div>
+                  <strong className={Number(s.saldo) < 0 ? 'warning' : ''}>{pesos(s.saldo)}</strong>
+                </div>
+              ))
+            )}
+          </Card>
+        )}
+
+        {empArriendo && (
+          <Card titulo={`Arrendamientos · ejercicio ${anio}`} detalle={empArriendo.nombre} className="table-card">
+            {datos.arriendos.length === 0 ? (
+              <Vacio titulo="Sin contratos vigentes" />
+            ) : (
+              <>
+                <div className="activity">
+                  <div>
+                    <b>Devengado a la fecha</b>
+                  </div>
+                  <strong>{quintales(sumar(datos.arriendos, (a) => Number(a.devengado_a_la_fecha) + Number(a.ajustes)))}</strong>
+                </div>
+                <div className="activity">
+                  <div>
+                    <b>Cobrado</b>
+                    <span>Neto percibido {pesos(sumar(datos.arriendos, (a) => a.cobrado_neto))}</span>
+                  </div>
+                  <strong>{quintales(sumar(datos.arriendos, (a) => a.cobrado_qq))}</strong>
+                </div>
+                <div className="activity">
+                  <div>
+                    <b>Pendiente</b>
+                    <span>Incluye saldos de ejercicios anteriores</span>
+                  </div>
+                  <strong className="warning">{quintales(pendiente)}</strong>
+                </div>
+              </>
+            )}
+          </Card>
+        )}
+      </section>
+    </>
+  )
+}

@@ -678,3 +678,365 @@ td {
   color: #c5d0c7;
   padding: 3px;
 }
+
+/* ===== Componentes de App Agro ===== */
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.danger {
+  border-radius: 7px;
+  border: 0;
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 13px;
+  background: #a2463b;
+  color: #fff;
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #3e6b45;
+  font-weight: 600;
+  text-decoration: underline;
+  font-size: inherit;
+}
+.back {
+  margin-bottom: 12px;
+}
+.hint {
+  font-size: 12px;
+  color: #77847b;
+  line-height: 1.5;
+}
+.hint.pad {
+  padding: 0 0 12px;
+}
+.muted {
+  color: #8a958c;
+  font-size: 11px;
+}
+.block {
+  display: block;
+  margin-top: 2px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.mt {
+  margin-top: 18px;
+}
+.mb {
+  margin-bottom: 20px;
+}
+
+/* Pestañas */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #e2e8e0;
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+.tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #77847b;
+  white-space: nowrap;
+}
+.tab.active {
+  color: #2f5a37;
+  border-bottom-color: #3e6b45;
+}
+
+/* Tarjetas y tablas */
+.card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.card + .card,
+.two-col + .card {
+  margin-top: 20px;
+}
+.two-col > .card {
+  min-width: 0;
+}
+.two-col {
+  margin-bottom: 20px;
+}
+table.compact td {
+  padding: 10px 20px;
+}
+tfoot td {
+  font-weight: 700;
+  color: #29382f;
+  background: #f6f8f5;
+  border-top: 2px solid #e2e8e0;
+}
+tr.anulada td {
+  opacity: 0.55;
+  text-decoration: line-through;
+  text-decoration-color: #b9c1bb;
+}
+tr.anulada td.row-actions,
+tr.anulada .pill {
+  text-decoration: none;
+}
+tr.clickable {
+  cursor: pointer;
+}
+tr.clickable:hover td {
+  background: #f7faf6;
+}
+tr.saldo-anterior td {
+  background: #fafbf7;
+  font-style: italic;
+}
+.row-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.table-wrap.flush {
+  margin: 0;
+}
+.audit-detail {
+  font-size: 11px;
+  max-width: 460px;
+  word-break: break-word;
+}
+.pill.anulado {
+  background: #f6e3e0;
+  color: #9a4036;
+}
+.pill.via1 {
+  background: #faf0d9;
+  color: #9c732c;
+}
+.pill.via2 {
+  background: #e5f0f3;
+  color: #45717c;
+}
+
+/* Estados vacíos y errores */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  padding: 34px 16px;
+  color: #8a958c;
+  font-size: 13px;
+}
+.empty b {
+  color: #4d5c52;
+}
+.error-box {
+  background: #fbefe9;
+  border: 1px solid #efd3c7;
+  color: #8d4a33;
+  border-radius: 8px;
+  padding: 11px 14px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+/* Filtros */
+.filters {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.filter-date {
+  font-size: 11px;
+  color: #6b786f;
+  font-weight: 600;
+  display: grid;
+  gap: 3px;
+}
+.filter-date input {
+  padding: 7px;
+  width: 150px;
+}
+.check {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #526158;
+}
+.check input {
+  width: auto;
+  margin: 0 !important;
+}
+.check.inline {
+  font-weight: 500;
+  padding: 8px 4px;
+}
+
+/* Formularios */
+.modal {
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
+}
+.modal.ancho {
+  width: min(820px, 100%);
+}
+.modal-body {
+  overflow-y: auto;
+  padding: 2px;
+}
+.modal-actions {
+  flex-shrink: 0;
+}
+.span-2 {
+  grid-column: 1 / -1;
+}
+.field-help {
+  display: block;
+  font-weight: 400;
+  color: #87938a;
+  font-size: 11px;
+  margin-top: 4px;
+  min-height: 1em;
+}
+fieldset.split {
+  border: 1px solid #e2e8e0;
+  border-radius: 9px;
+  padding: 14px;
+  margin: 16px 0 0;
+}
+fieldset.split legend {
+  font-size: 12px;
+  font-weight: 700;
+  color: #3e6b45;
+  padding: 0 6px;
+}
+.neto {
+  margin-top: 10px;
+  text-align: right;
+  font-size: 15px;
+  color: #29382f;
+}
+.form-grid.narrow {
+  max-width: 520px;
+}
+label.stacked {
+  font-size: 12px;
+  color: #526158;
+  font-weight: 600;
+  display: grid;
+  gap: 6px;
+}
+.subhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 22px 0 10px;
+}
+.subhead h3 {
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Encabezados */
+.page-heading {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.year-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.year-picker select {
+  width: auto;
+  font-weight: 600;
+}
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: #4d5c52;
+  line-height: 2;
+}
+.steps li.done {
+  color: #8a958c;
+  text-decoration: line-through;
+}
+
+/* Avisos flotantes */
+.toasts {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 80;
+  display: grid;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 36px));
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  box-shadow: 0 8px 24px #0002;
+  background: #e8f2e7;
+  border: 1px solid #cfe2cd;
+  color: #2f5a37;
+}
+.toast.error {
+  background: #fbefe9;
+  border-color: #efd3c7;
+  color: #8d4a33;
+}
+.toast span {
+  flex: 1;
+}
+.toast button {
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+
+/* Ingreso */
+.auth-links {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 17px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px) {
+  .page-heading .outline {
+    display: inline-flex;
+  }
+  .filter-date input {
+    width: 100%;
+  }
+  .filter-date {
+    width: calc(50% - 5px);
+  }
+  .modal-backdrop {
+    padding: 8px;
+  }
+  .modal {
+    padding: 18px;
+  }
+}
