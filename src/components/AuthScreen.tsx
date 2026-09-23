@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Sprout } from 'lucide-react'
+import { Logo, NOMBRE_APP } from './Logo'
 import { mensajeError, supabase } from '../lib/supabase'
 
 type Modo = 'login' | 'registro' | 'recuperar'
@@ -9,9 +9,9 @@ function AuthCard({ titulo, sub, children }: { titulo: string; sub: string; chil
     <main className="auth-page">
       <section className="auth-card">
         <div className="brand-mark">
-          <Sprout size={26} />
+          <Logo size={26} />
         </div>
-        <p className="eyebrow">APP AGRO</p>
+        <p className="eyebrow">{NOMBRE_APP.toUpperCase()}</p>
         <h1>{titulo}</h1>
         <p className="sub">{sub}</p>
         {children}

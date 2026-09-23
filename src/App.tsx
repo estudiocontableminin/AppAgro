@@ -48,7 +48,7 @@ export default function App() {
   }, [usuarioId])
 
   if (!configurado) return <SinConfiguracion />
-  if (!listo) return <div className="loading-screen">Conectando con App Agro…</div>
+  if (!listo) return <div className="loading-screen">Conectando con Torres Pasquini…</div>
   if (recuperando && session) return <NuevaContrasena onListo={() => setRecuperando(false)} />
   if (!session) return <AuthScreen />
   if (!perfil?.activo) return <AccesoPendiente email={session.user.email ?? ''} />

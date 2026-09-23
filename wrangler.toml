@@ -1,4 +1,4 @@
-name = "app-agro"
+name = "torres-pasquini"
 compatibility_date = "2026-09-17"
 
 # Sitio estático (React + Vite) servido como Worker con Static Assets.

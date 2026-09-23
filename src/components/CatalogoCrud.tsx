@@ -28,11 +28,15 @@ type Props<T extends { id: string }> = {
   campos: CampoForm[]
   columnas: ColumnaTabla<T>[]
   filtro?: Record<string, string>
+  // Filtro por lista de valores (ej.: lotes de los campos de una empresa).
+  filtroEn?: { columna: string; valores: string[] }
   orden: string
   valoresIniciales?: Record<string, unknown>
   soloLectura?: boolean
   onCambio?: () => void
   accionesFila?: (fila: T) => ReactNode
+  // Devuelve valores derivados (ej.: toneladas = ha × qq/ha) al cambiar otros campos.
+  calcular?: (valores: Valores) => Partial<Valores>
 }
 
 type Valores = Record<string, string | boolean>
@@ -47,17 +51,18 @@ function aValores(campos: CampoForm[], origen: Record<string, unknown>): Valores
 }
 
 export function CatalogoCrud<T extends { id: string }>(props: Props<T>) {
-  const { tabla, titulo, detalle, singular, campos, columnas, filtro, orden, valoresIniciales = {}, soloLectura, onCambio, accionesFila } = props
+  const { tabla, titulo, detalle, singular, campos, columnas, filtro, filtroEn, orden, valoresIniciales = {}, soloLectura, onCambio, accionesFila, calcular } = props
   const [editando, setEditando] = useState<T | 'nuevo' | null>(null)
   const [valores, setValores] = useState<Valores>({})
 
   const { datos, error, cargando, recargar } = useDatos(async () => {
     let q = supabase.from(tabla).select('*')
     for (const [k, v] of Object.entries(filtro ?? {})) q = q.eq(k, v)
+    if (filtroEn) q = q.in(filtroEn.columna, filtroEn.valores.length ? filtroEn.valores : ['00000000-0000-0000-0000-000000000000'])
     const { data, error } = await q.order(orden)
     if (error) throw new Error(mensajeError(error))
     return data as T[]
-  }, [tabla, JSON.stringify(filtro)])
+  }, [tabla, JSON.stringify(filtro), JSON.stringify(filtroEn)])
 
   const abrir = (fila: T | 'nuevo') => {
     setValores(aValores(campos, fila === 'nuevo' ? { activo: true, activa: true, ...valoresIniciales } : (fila as Record<string, unknown>)))
@@ -165,7 +170,15 @@ export function CatalogoCrud<T extends { id: string }>(props: Props<T>) {
         <Modal titulo={editando === 'nuevo' ? `Nuevo ${singular.toLowerCase()}` : `Editar ${singular.toLowerCase()}`} onCerrar={() => setEditando(null)} onGuardar={guardar}>
           <div className="form-grid">
             {campos.map((c) => (
-              <CampoInput key={c.nombre} campo={c} valor={valores[c.nombre]} onCambiar={(v) => setValores((x) => ({ ...x, [c.nombre]: v }))} />
+              <CampoInput key={c.nombre} campo={c} valor={valores[c.nombre]} onCambiar={(v) =>
+                  setValores((x) => {
+                    const nuevos = { ...x, [c.nombre]: v }
+                    const derivados = calcular?.(nuevos) ?? {}
+                    // No pisar el campo que el usuario está editando.
+                    delete derivados[c.nombre]
+                    return { ...nuevos, ...derivados } as Valores
+                  })
+                } />
             ))}
           </div>
         </Modal>

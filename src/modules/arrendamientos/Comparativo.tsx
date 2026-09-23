@@ -2,7 +2,7 @@ import { FileDown } from 'lucide-react'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
 import type { ResumenAnual } from '../../lib/db'
-import { pesos, quintales } from '../../lib/format'
+import { pesos, tn } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { Cargando, Card, ErrorCarga, Vacio } from '../../components/ui'
 
@@ -20,7 +20,7 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
   let acumulado = 0
   const filas = (datos ?? []).map((a) => {
     const dev = Number(a.devengado) + Number(a.ajustes)
-    acumulado += dev - Number(a.cobrado_qq)
+    acumulado += dev - Number(a.cobrado_t)
     return { ...a, dev, pendienteCierre: acumulado }
   })
 
@@ -29,9 +29,9 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
       'arrendamientos-comparativo',
       [
         { titulo: 'Ejercicio', valor: (f: (typeof filas)[number]) => f.anio },
-        { titulo: 'Devengado + ajustes (qq)', valor: (f) => f.dev },
-        { titulo: 'Cobrado (qq)', valor: (f) => Number(f.cobrado_qq) },
-        { titulo: 'Pendiente al cierre (qq)', valor: (f) => f.pendienteCierre },
+        { titulo: 'Devengado + ajustes (t)', valor: (f) => f.dev },
+        { titulo: 'Cobrado (t)', valor: (f) => Number(f.cobrado_t) },
+        { titulo: 'Pendiente al cierre (t)', valor: (f) => f.pendienteCierre },
         { titulo: 'Bruto ($)', valor: (f) => Number(f.cobrado_bruto) },
         { titulo: 'Retenciones ($)', valor: (f) => Number(f.retenciones) },
         { titulo: 'Neto percibido ($)', valor: (f) => Number(f.cobrado_neto) },
@@ -73,9 +73,9 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
                   <td>
                     <b>{f.anio}</b>
                   </td>
-                  <td className="right num">{quintales(f.dev)}</td>
-                  <td className="right num">{quintales(f.cobrado_qq)}</td>
-                  <td className={`right num ${f.pendienteCierre > 0 ? 'warning' : ''}`}>{quintales(f.pendienteCierre)}</td>
+                  <td className="right num">{tn(f.dev)}</td>
+                  <td className="right num">{tn(f.cobrado_t)}</td>
+                  <td className={`right num ${f.pendienteCierre > 0 ? 'warning' : ''}`}>{tn(f.pendienteCierre)}</td>
                   <td className="right num">{pesos(f.cobrado_bruto)}</td>
                   <td className="right num">{pesos(f.retenciones)}</td>
                   <td className="right num">

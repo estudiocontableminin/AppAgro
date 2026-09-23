@@ -5,7 +5,7 @@ import { CheckCircle2, Inbox, TriangleAlert, X } from 'lucide-react'
 type Aviso = { id: number; texto: string; tipo: 'ok' | 'error' }
 
 export function avisar(texto: string, tipo: Aviso['tipo'] = 'ok') {
-  window.dispatchEvent(new CustomEvent<Omit<Aviso, 'id'>>('appagro:aviso', { detail: { texto, tipo } }))
+  window.dispatchEvent(new CustomEvent<Omit<Aviso, 'id'>>('torrespasquini:aviso', { detail: { texto, tipo } }))
 }
 
 export function Avisos() {
@@ -17,8 +17,8 @@ export function Avisos() {
       setAvisos((a) => [...a, { id, texto, tipo }])
       setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), tipo === 'error' ? 8000 : 3500)
     }
-    window.addEventListener('appagro:aviso', alAvisar)
-    return () => window.removeEventListener('appagro:aviso', alAvisar)
+    window.addEventListener('torrespasquini:aviso', alAvisar)
+    return () => window.removeEventListener('torrespasquini:aviso', alAvisar)
   }, [])
   return (
     <div className="toasts" role="status">

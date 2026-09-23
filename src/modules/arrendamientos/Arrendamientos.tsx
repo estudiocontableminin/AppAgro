@@ -12,10 +12,12 @@ import { Resumen } from './Resumen'
 import { Cobros } from './Cobros'
 import { Contratos } from './Contratos'
 import { Comparativo } from './Comparativo'
+import { PorPeriodo } from './PorPeriodo'
 
-type Seccion = 'resumen' | 'cobros' | 'contratos' | 'arrendatarios' | 'campos' | 'comparativo'
+type Seccion = 'resumen' | 'periodos' | 'cobros' | 'contratos' | 'arrendatarios' | 'campos' | 'comparativo'
 const SECCIONES: [Seccion, string][] = [
-  ['resumen', 'Resumen del ejercicio'],
+  ['resumen', 'Ejercicio (al 31/12)'],
+  ['periodos', 'Por año de contrato'],
   ['cobros', 'Cobros'],
   ['contratos', 'Contratos'],
   ['arrendatarios', 'Arrendatarios'],
@@ -55,7 +57,7 @@ export function Arrendamientos({ seccion }: { seccion?: string }) {
 
   return (
     <>
-      <PageHeading eyebrow={`${empresa.nombre.toUpperCase()} · EJERCICIO AL 31/12`} title="Arrendamientos" sub="Contratos en quintales, devengado mensual, cobros y retenciones.">
+      <PageHeading eyebrow={`${empresa.nombre.toUpperCase()} · EJERCICIO AL 31/12`} title="Arrendamientos" sub="Contratos en toneladas, devengado mensual, cobros por año de contrato, retenciones y neto percibido.">
         {usaAnio && (
           <div className="year-picker">
             <select value={anio} onChange={(e) => setAnio(Number(e.target.value))} aria-label="Ejercicio">
@@ -81,6 +83,7 @@ export function Arrendamientos({ seccion }: { seccion?: string }) {
       <Tabs items={SECCIONES} activo={activa} onCambiar={(s) => navegar(`arrendamientos/${s}`)} />
 
       {activa === 'resumen' && <Resumen empresaId={empresa.id} anio={anio} cerrado={cerrado} />}
+      {activa === 'periodos' && <PorPeriodo empresaId={empresa.id} />}
       {activa === 'cobros' && <Cobros empresaId={empresa.id} anio={anio} cerrado={cerrado} />}
       {activa === 'contratos' && <Contratos empresaId={empresa.id} />}
       {activa === 'comparativo' && <Comparativo empresaId={empresa.id} />}

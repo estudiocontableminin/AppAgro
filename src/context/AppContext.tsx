@@ -21,7 +21,7 @@ type Contexto = {
 
 const AppContext = createContext<Contexto | null>(null)
 
-const CLAVE_SELECCION = 'appagro.empresa'
+const CLAVE_SELECCION = 'torrespasquini.empresa'
 
 function leerSeleccion() {
   try {

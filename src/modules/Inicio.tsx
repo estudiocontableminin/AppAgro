@@ -3,18 +3,18 @@ import { useApp } from '../context/AppContext'
 import { supabase } from '../lib/supabase'
 import { navegar, useDatos } from '../lib/hooks'
 import type { MovimientoStock, ResumenContrato, SaldoSocio, StockFila } from '../lib/db'
-import { fecha, kg, pesos, quintales, sumar, toneladas } from '../lib/format'
+import { fecha, kg, pesos, sumar, tn, toneladas } from '../lib/format'
 import { Metric } from '../components/Metric'
 import { PageHeading } from '../components/PageHeading'
 import { Cargando, Card, Vacio } from '../components/ui'
 import { agrupar, TIPOS_OPERACION } from './existencias/stock'
-import { textoSaldo } from './socios/Socios'
+import { textoSaldo } from './socios/saldo'
 
 const anio = new Date().getFullYear()
 
 export function Inicio() {
   const { perfil, empresa, empresas, vias, campanias, cultivos } = useApp()
-  const empSocios = empresa ? (empresa.usa_socios ? empresa : null) : empresas.find((e) => e.usa_socios)
+  const conSocios = empresa ? (empresa.usa_socios ? [empresa] : []) : empresas.filter((e) => e.usa_socios)
   const empArriendo = empresa ? (empresa.usa_arrendamientos ? empresa : null) : empresas.find((e) => e.usa_arrendamientos)
 
   const { datos } = useDatos(async () => {
@@ -27,7 +27,7 @@ export function Inicio() {
     const [stock, movs, socios, arriendos] = await Promise.all([
       qs,
       qm,
-      empSocios ? supabase.from('v_saldos_socios').select('*').eq('empresa_id', empSocios.id).order('nombre') : Promise.resolve({ data: [] }),
+      conSocios.length ? supabase.from('v_saldos_socios').select('*').in('empresa_id', conSocios.map((e) => e.id)).order('nombre') : Promise.resolve({ data: [] }),
       empArriendo ? supabase.rpc('resumen_arrendamientos', { p_empresa: empArriendo.id, p_anio: anio }) : Promise.resolve({ data: [] }),
     ])
     return {
@@ -46,6 +46,7 @@ export function Inicio() {
   const total = sumar(datos.stock, (f) => f.kg)
   const porEmpresa = agrupar(datos.stock, (f) => f.empresa_id, (f) => f.empresa)
   const saldoSocios = sumar(datos.socios, (s) => s.saldo)
+  const saldosPorSocio = [...datos.socios.reduce((m, s) => m.set(s.nombre, (m.get(s.nombre) ?? 0) + Number(s.saldo)), new Map<string, number>())]
   const pendiente = sumar(datos.arriendos, (a) => a.pendiente)
   const sinConfigurar = campanias.length === 0 || cultivos.length === 0
 
@@ -64,7 +65,7 @@ export function Inicio() {
             </li>
             <li>Opcional: renombrá las vías en <button className="link" onClick={() => navegar('configuracion/vias')}>Configuración → Vías</button>.</li>
             <li>Elegí una empresa arriba y cargá sus silos en Existencias → Silos y ubicaciones.</li>
-            <li>Sol Negro: cargá los socios. Sucesión: cargá arrendatarios, campos y contratos.</li>
+            <li>Cargá campos y lotes (Existencias), socios y entidades (Cuentas corrientes) y, en la Sucesión, arrendatarios y contratos.</li>
           </ol>
         </Card>
       )}
@@ -74,8 +75,8 @@ export function Inicio() {
         {vias.map((v, i) => (
           <Metric key={v.id} icon={<Layers />} label={v.nombre} value={toneladas(sumar(datos.stock.filter((f) => f.via_id === v.id), (f) => f.kg))} detail="Stock asignado" tone={i === 0 ? 'amber' : 'blue'} />
         ))}
-        {empSocios && <Metric icon={<Scale />} label="Saldo socios" value={pesos(saldoSocios)} detail={`${empSocios.nombre} · ${textoSaldo(saldoSocios)}`} tone="blue" />}
-        {empArriendo && <Metric icon={<Building2 />} label={`Arrendamientos ${anio}`} value={quintales(pendiente)} detail="Pendiente de cobro" tone="purple" />}
+        {conSocios.length > 0 && <Metric icon={<Scale />} label="Saldo cuentas de socios" value={pesos(saldoSocios)} detail={textoSaldo(saldoSocios)} tone="blue" />}
+        {empArriendo && <Metric icon={<Building2 />} label={`Arrendamientos ${anio}`} value={tn(pendiente)} detail="Pendiente de cobro" tone="purple" />}
       </section>
 
       <section className="two-col">
@@ -139,18 +140,18 @@ export function Inicio() {
           )}
         </Card>
 
-        {empSocios && (
-          <Card titulo={`Saldos de socios · ${empSocios.nombre}`} className="table-card">
-            {datos.socios.length === 0 ? (
+        {conSocios.length > 0 && (
+          <Card titulo="Saldos de socios" detalle={empresa ? empresa.nombre : 'Ambas empresas'} className="table-card">
+            {saldosPorSocio.length === 0 ? (
               <Vacio titulo="Sin socios cargados" />
             ) : (
-              datos.socios.map((s) => (
-                <div className="activity" key={s.socio_id}>
+              saldosPorSocio.map(([nombre, saldo]) => (
+                <div className="activity" key={nombre}>
                   <div>
-                    <b>{s.nombre}</b>
-                    <span>{textoSaldo(Number(s.saldo))}</span>
+                    <b>{nombre}</b>
+                    <span>{textoSaldo(saldo)}</span>
                   </div>
-                  <strong className={Number(s.saldo) < 0 ? 'warning' : ''}>{pesos(s.saldo)}</strong>
+                  <strong className={saldo < 0 ? 'warning' : ''}>{pesos(saldo)}</strong>
                 </div>
               ))
             )}
@@ -167,21 +168,21 @@ export function Inicio() {
                   <div>
                     <b>Devengado a la fecha</b>
                   </div>
-                  <strong>{quintales(sumar(datos.arriendos, (a) => Number(a.devengado_a_la_fecha) + Number(a.ajustes)))}</strong>
+                  <strong>{tn(sumar(datos.arriendos, (a) => Number(a.devengado_a_la_fecha) + Number(a.ajustes)))}</strong>
                 </div>
                 <div className="activity">
                   <div>
                     <b>Cobrado</b>
                     <span>Neto percibido {pesos(sumar(datos.arriendos, (a) => a.cobrado_neto))}</span>
                   </div>
-                  <strong>{quintales(sumar(datos.arriendos, (a) => a.cobrado_qq))}</strong>
+                  <strong>{tn(sumar(datos.arriendos, (a) => a.cobrado_t))}</strong>
                 </div>
                 <div className="activity">
                   <div>
                     <b>Pendiente</b>
                     <span>Incluye saldos de ejercicios anteriores</span>
                   </div>
-                  <strong className="warning">{quintales(pendiente)}</strong>
+                  <strong className="warning">{tn(pendiente)}</strong>
                 </div>
               </>
             )}

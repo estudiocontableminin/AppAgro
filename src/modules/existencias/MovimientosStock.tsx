@@ -79,6 +79,10 @@ export function MovimientosStock() {
         { titulo: 'Vía', valor: (m) => m.via },
         { titulo: 'Entrada (kg)', valor: (m) => (Number(m.cantidad_kg) > 0 ? Number(m.cantidad_kg) : null) },
         { titulo: 'Salida (kg)', valor: (m) => (Number(m.cantidad_kg) < 0 ? -Number(m.cantidad_kg) : null) },
+        { titulo: 'Lote', valor: (m) => m.lote },
+        { titulo: 'Destino / procedencia', valor: (m) => m.contraparte },
+        { titulo: 'Transportista', valor: (m) => m.transportista },
+        { titulo: 'Localidad', valor: (m) => m.localidad },
         { titulo: 'Concepto', valor: (m) => m.concepto },
         { titulo: 'Comprobante', valor: (m) => m.comprobante },
         { titulo: 'Observaciones', valor: (m) => m.observaciones },
@@ -156,7 +160,7 @@ export function MovimientosStock() {
                   <th className="right">Entrada</th>
                   <th className="right">Salida</th>
                   {silo && <th className="right">Saldo</th>}
-                  <th>Concepto / comprobante</th>
+                  <th>Destino / detalle</th>
                   <th />
                 </tr>
               </thead>
@@ -183,7 +187,10 @@ export function MovimientosStock() {
                     <td className="right num warning">{Number(m.cantidad_kg) < 0 ? kg(-Number(m.cantidad_kg)) : ''}</td>
                     {silo && <td className="right num">{m.estado === 'vigente' ? kg(m.saldo) : ''}</td>}
                     <td>
+                      {m.contraparte && <b className="block">{m.contraparte}</b>}
                       {m.concepto}
+                      {m.lote && <small className="muted block">Lote: {m.lote}</small>}
+                      {(m.transportista || m.localidad) && <small className="muted block">{[m.transportista && `Flete: ${m.transportista}`, m.localidad].filter(Boolean).join(' · ')}</small>}
                       {m.comprobante && <small className="muted block">Comp.: {m.comprobante}</small>}
                       {m.motivo_anulacion && <small className="muted block">Anulado: {m.motivo_anulacion}</small>}
                       <small className="muted block" title={fechaHora(m.created_at)}>

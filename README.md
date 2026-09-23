@@ -1,4 +1,4 @@
-# App Agro
+# Torres Pasquini · Gestión agropecuaria
 
 Gestión agropecuaria para **Sucesión Indivisa** y **Sol Negro**: existencias de granos por silo y vía, cuentas corrientes de socios y arrendamientos en quintales por ejercicio anual.
 

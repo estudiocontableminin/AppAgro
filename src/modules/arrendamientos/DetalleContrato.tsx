@@ -3,7 +3,7 @@ import { Ban, Plus, X } from 'lucide-react'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
 import type { Ajuste, Cobro, ResumenContrato } from '../../lib/db'
-import { fecha, hoy, MESES, pesos, quintales, sumar } from '../../lib/format'
+import { fecha, hoy, MESES, pesos, sumar, tn, tnYqq } from '../../lib/format'
 import { AnularModal, avisar, Cargando, EstadoPill, Modal } from '../../components/ui'
 
 type Props = { resumen: ResumenContrato; anio: number; cerrado: boolean; onCerrar: () => void; onCambio: () => void }
@@ -17,12 +17,12 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
 
   const { datos, recargar } = useDatos(async () => {
     const [d, c, a] = await Promise.all([
-      supabase.from('v_devengado_mensual').select('mes, quintales').eq('contrato_id', resumen.contrato_id).gte('mes', desde).lte('mes', hasta),
+      supabase.from('v_devengado_mensual').select('mes, toneladas').eq('contrato_id', resumen.contrato_id).gte('mes', desde).lte('mes', hasta),
       supabase.from('cobros_arrendamiento').select('*').eq('contrato_id', resumen.contrato_id).eq('estado', 'vigente').gte('fecha', desde).lte('fecha', hasta),
       supabase.from('ajustes_devengamiento').select('*').eq('contrato_id', resumen.contrato_id).gte('fecha', desde).lte('fecha', hasta).order('fecha'),
     ])
     return {
-      devengado: (d.data as { mes: string; quintales: number }[]) ?? [],
+      devengado: (d.data as { mes: string; toneladas: number }[]) ?? [],
       cobros: (c.data as Cobro[]) ?? [],
       ajustes: (a.data as Ajuste[]) ?? [],
     }
@@ -37,10 +37,10 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
   const meses = MESES.map((nombre, i) => {
     const mm = String(i + 1).padStart(2, '0')
     const delMes = <T extends { fecha: string }>(xs: T[]) => xs.filter((x) => x.fecha.slice(5, 7) === mm)
-    const dev = sumar(datos?.devengado.filter((d) => d.mes.slice(5, 7) === mm) ?? [], (d) => d.quintales)
-    const aj = sumar(delMes(datos?.ajustes.filter((a) => a.estado === 'vigente') ?? []), (a) => a.quintales)
+    const dev = sumar(datos?.devengado.filter((d) => d.mes.slice(5, 7) === mm) ?? [], (d) => d.toneladas)
+    const aj = sumar(delMes(datos?.ajustes.filter((a) => a.estado === 'vigente') ?? []), (a) => a.toneladas)
     const cobros = delMes(datos?.cobros ?? [])
-    const cob = sumar(cobros, (c) => c.quintales)
+    const cob = sumar(cobros, (c) => c.toneladas)
     acumulado += dev + aj - cob
     return { nombre, dev, aj, cob, neto: sumar(cobros, (c) => c.importe_neto), acumulado }
   })
@@ -66,7 +66,7 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
               {resumen.lote ? ` · ${resumen.lote}` : ''}
             </h2>
             <p>
-              Ejercicio {anio} · {quintales(resumen.quintales_anuales)} anuales de {resumen.cultivo ?? 'grano'} · vigencia {fecha(resumen.fecha_inicio)} al {fecha(resumen.fecha_fin)}
+              Ejercicio {anio} · {tnYqq(resumen.toneladas_anuales)} anuales de {resumen.cultivo ?? 'grano'} · vigencia {fecha(resumen.fecha_inicio)} al {fecha(resumen.fecha_fin)}
             </p>
           </div>
           <button type="button" className="icon-button" onClick={onCerrar} aria-label="Cerrar">
@@ -93,17 +93,17 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
                   <tbody>
                     <tr className="saldo-anterior">
                       <td colSpan={5}>Saldo de ejercicios anteriores</td>
-                      <td className="right num">{quintales(resumen.saldo_anterior)}</td>
+                      <td className="right num">{tn(resumen.saldo_anterior)}</td>
                     </tr>
                     {meses.map((m) => (
                       <tr key={m.nombre}>
                         <td>{m.nombre}</td>
-                        <td className="right num">{m.dev ? quintales(m.dev) : ''}</td>
-                        <td className="right num">{m.aj ? quintales(m.aj) : ''}</td>
-                        <td className="right num positive">{m.cob ? quintales(m.cob) : ''}</td>
+                        <td className="right num">{m.dev ? tn(m.dev) : ''}</td>
+                        <td className="right num">{m.aj ? tn(m.aj) : ''}</td>
+                        <td className="right num positive">{m.cob ? tn(m.cob) : ''}</td>
                         <td className="right num">{m.neto ? pesos(m.neto) : ''}</td>
                         <td className="right num">
-                          <b>{quintales(m.acumulado)}</b>
+                          <b>{tn(m.acumulado)}</b>
                         </td>
                       </tr>
                     ))}
@@ -132,7 +132,7 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
                           {a.concepto} <EstadoPill estado={a.estado} />
                           {a.motivo_anulacion && <small className="muted block">Anulado: {a.motivo_anulacion}</small>}
                         </td>
-                        <td className="right num">{quintales(a.quintales)}</td>
+                        <td className="right num">{tn(a.toneladas)}</td>
                         <td className="row-actions">
                           {a.estado === 'vigente' && !cerrado && (
                             <button className="icon-button" title="Anular" onClick={() => setAnulando(a)}>
@@ -156,14 +156,14 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
 }
 
 function AjusteModal({ contratoId, anio, onCerrar, onGuardado }: { contratoId: string; anio: number; onCerrar: () => void; onGuardado: () => void }) {
-  const [f, setF] = useState({ fecha: hoy().startsWith(String(anio)) ? hoy() : `${anio}-12-31`, quintales: '', signo: '1', concepto: '' })
+  const [f, setF] = useState({ fecha: hoy().startsWith(String(anio)) ? hoy() : `${anio}-12-31`, cantidad: '', signo: '1', concepto: '' })
   const guardar = async () => {
-    const q = Number(f.quintales)
+    const q = Number(f.cantidad)
     if (!(q > 0)) {
       avisar('Ingresá una cantidad mayor a cero.', 'error')
       return false
     }
-    const { error } = await supabase.from('ajustes_devengamiento').insert({ contrato_id: contratoId, fecha: f.fecha, quintales: q * Number(f.signo), concepto: f.concepto })
+    const { error } = await supabase.from('ajustes_devengamiento').insert({ contrato_id: contratoId, fecha: f.fecha, toneladas: q * Number(f.signo), concepto: f.concepto })
     if (error) {
       avisar(mensajeError(error), 'error')
       return false
@@ -186,8 +186,8 @@ function AjusteModal({ contratoId, anio, onCerrar, onGuardado }: { contratoId: s
           </select>
         </label>
         <label>
-          Quintales *
-          <input type="number" min="0.01" step="0.01" required value={f.quintales} onChange={(e) => setF({ ...f, quintales: e.target.value })} />
+          Toneladas *
+          <input type="number" min="0.001" step="0.001" required value={f.cantidad} onChange={(e) => setF({ ...f, cantidad: e.target.value })} />
         </label>
         <label>
           Concepto *

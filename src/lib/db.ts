@@ -55,6 +55,11 @@ export type MovimientoStock = {
   observaciones: string | null
   estado: Estado
   motivo_anulacion: string | null
+  lote_id: string | null
+  lote: string | null
+  contraparte: string | null
+  transportista: string | null
+  localidad: string | null
   silo_id: string
   silo: string
   cultivo: string
@@ -68,14 +73,19 @@ export type MovimientoStock = {
   anulado_por: string | null
 }
 
-export type Socio = { id: string; empresa_id: string; nombre: string; cuit: string | null; email: string | null; telefono: string | null; activo: boolean }
-export type TipoMovimientoSocio = { id: string; nombre: string; lado: 'debe' | 'haber' | 'libre'; orden: number; activo: boolean }
+// Cuentas corrientes (formato de la planilla del cliente):
+// Debe = facturado por el socio · Haber = cobrado por el socio · Saldo = Debe − Haber (la empresa le debe al socio).
+export type Socio = { id: string; nombre: string; cuit: string | null; email: string | null; telefono: string | null; activo: boolean }
+export type Entidad = { id: string; nombre: string; tipo: 'empresa' | 'tercero'; empresa_id: string | null; cuit: string | null; activo: boolean }
+export type TipoMovimientoSocio = { id: string; nombre: string; lado: 'debe' | 'haber' | 'libre'; signo: 1 | -1; es_endoso: boolean; orden: number; activo: boolean }
+export type FormaPago = 'transferencia' | 'cheque' | 'efectivo' | 'endoso' | 'otro'
 export type SaldoSocio = {
-  socio_id: string
   empresa_id: string
+  socio_id: string
   nombre: string
-  cuit: string | null
   activo: boolean
+  entidad_id: string | null
+  entidad: string | null
   total_debe: number
   total_haber: number
   saldo: number
@@ -83,15 +93,20 @@ export type SaldoSocio = {
 }
 export type MovimientoSocio = {
   id: string
+  empresa_id: string
   socio_id: string
   socio: string
+  entidad_id: string
+  entidad: string
   fecha: string
   tipo_id: string
   tipo: string
   concepto: string | null
   comprobante: string | null
+  forma_pago: FormaPago | null
   debe: number
   haber: number
+  grupo_id: string | null
   observaciones: string | null
   estado: Estado
   motivo_anulacion: string | null
@@ -102,6 +117,28 @@ export type MovimientoSocio = {
 }
 
 export type Campo = { id: string; empresa_id: string; nombre: string; ubicacion: string | null; superficie_ha: number | null; activo: boolean }
+export type Lote = { id: string; campo_id: string; nombre: string; superficie_ha: number | null; activo: boolean }
+export type Siembra = { id: string; campania_id: string; lote_id: string; cultivo_id: string; superficie_ha: number; fecha_siembra: string | null; observaciones: string | null }
+export type Produccion = {
+  siembra_id: string
+  campania_id: string
+  campania: string
+  empresa_id: string
+  empresa: string
+  campo_id: string
+  campo: string
+  lote_id: string
+  lote: string
+  cultivo_id: string
+  cultivo: string
+  superficie_ha: number
+  kg: number
+  kg_via1: number
+  kg_via2: number
+  rinde_qq_ha: number | null
+}
+
+// Arrendamientos en toneladas (como la planilla de Gatto). 1 t = 10 qq.
 export type Arrendatario = { id: string; empresa_id: string; razon_social: string; cuit: string | null; contacto: string | null; activo: boolean }
 export type Contrato = {
   id: string
@@ -110,8 +147,9 @@ export type Contrato = {
   campo_id: string
   lote: string | null
   superficie_ha: number | null
+  qq_por_ha: number | null
+  toneladas_anuales: number
   cultivo_id: string | null
-  quintales_anuales: number
   fecha_inicio: string
   fecha_fin: string
   condiciones: string | null
@@ -120,19 +158,39 @@ export type Contrato = {
 export type Cobro = {
   id: string
   contrato_id: string
+  periodo_desde: string
   fecha: string
-  quintales: number
-  precio_qq: number
+  fecha_cobro: string | null
+  via_id: number
+  toneladas: number
+  precio_tn: number
   importe_bruto: number
   alicuota_retencion: number
   retencion_ganancias: number
   importe_neto: number
+  importe_recibido: number | null
   comprobante: string | null
   observaciones: string | null
   estado: Estado
   motivo_anulacion: string | null
 }
-export type Ajuste = { id: string; contrato_id: string; fecha: string; quintales: number; concepto: string; estado: Estado; motivo_anulacion: string | null }
+export type Ajuste = { id: string; contrato_id: string; fecha: string; toneladas: number; concepto: string; estado: Estado; motivo_anulacion: string | null }
+export type PeriodoContrato = {
+  contrato_id: string
+  empresa_id: string
+  desde: string
+  hasta: string
+  periodo: string
+  pactado_t: number
+  cobrado_via1_t: number
+  cobrado_via2_t: number
+  cobrado_t: number
+  facturado: number
+  retenciones: number
+  neto: number
+  recibido: number
+  facturado_sin_cobrar: number
+}
 export type ParametroRetencion = { id: string; vigencia_desde: string; alicuota: number; minimo_no_sujeto: number; observaciones: string | null }
 export type Ejercicio = { id: string; empresa_id: string; anio: number; estado: 'abierto' | 'cerrado'; updated_at: string }
 
@@ -142,7 +200,7 @@ export type ResumenContrato = {
   campo: string
   lote: string | null
   cultivo: string | null
-  quintales_anuales: number
+  toneladas_anuales: number
   fecha_inicio: string
   fecha_fin: string
   activo: boolean
@@ -150,7 +208,7 @@ export type ResumenContrato = {
   devengado_ejercicio: number
   devengado_a_la_fecha: number
   ajustes: number
-  cobrado_qq: number
+  cobrado_t: number
   cobrado_bruto: number
   retenciones: number
   cobrado_neto: number
@@ -162,7 +220,7 @@ export type ResumenAnual = {
   anio: number
   devengado: number
   ajustes: number
-  cobrado_qq: number
+  cobrado_t: number
   cobrado_bruto: number
   retenciones: number
   cobrado_neto: number

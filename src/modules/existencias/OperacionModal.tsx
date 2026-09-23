@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
-import type { Empresa, MovimientoStock, Silo, StockFila, TipoOperacion } from '../../lib/db'
+import type { Campo, Empresa, Lote, MovimientoStock, Silo, StockFila, TipoOperacion } from '../../lib/db'
 import { aNumero, hoy, kg, toneladas } from '../../lib/format'
 import { avisar, Modal } from '../../components/ui'
 import { MOTIVOS, TIPOS_OPERACION } from './stock'
@@ -46,6 +46,10 @@ function desdeLineas(lineas: MovimientoStock[]) {
     cantidades: porVia,
     cantidad: String(Math.abs(Number(principal.cantidad_kg))),
     signo: Number(principal.cantidad_kg) < 0 ? -1 : 1,
+    lote: cab.lote_id ?? '',
+    contraparte: cab.contraparte ?? '',
+    transportista: cab.transportista ?? '',
+    localidad: cab.localidad ?? '',
   }
 }
 
@@ -53,16 +57,19 @@ export function OperacionModal({ empresa, existente, onCerrar, onGuardado }: Pro
   const { vias, nombreVia } = useApp()
   const inicial = existente?.length
     ? desdeLineas(existente)
-    : { tipo: 'ingreso' as TipoOperacion, fecha: hoy(), motivo: 'cosecha', concepto: '', comprobante: '', observaciones: '', silo: '', siloDestino: '', via: 1, cantidades: {} as Record<number, string>, cantidad: '', signo: 1 }
+    : { tipo: 'ingreso' as TipoOperacion, fecha: hoy(), motivo: 'cosecha', concepto: '', comprobante: '', observaciones: '', silo: '', siloDestino: '', via: 1, cantidades: {} as Record<number, string>, cantidad: '', signo: 1, lote: '', contraparte: '', transportista: '', localidad: '' }
   const [f, setF] = useState(inicial)
   const set = (cambios: Partial<typeof f>) => setF((x) => ({ ...x, ...cambios }))
 
   const { datos } = useDatos(async () => {
-    const [s, st] = await Promise.all([
+    const [s, st, c] = await Promise.all([
       supabase.from('silos').select('*').eq('empresa_id', empresa.id).order('nombre'),
       supabase.from('v_stock').select('*').eq('empresa_id', empresa.id),
+      supabase.from('campos').select('*').eq('empresa_id', empresa.id).order('nombre'),
     ])
-    return { silos: (s.data as Silo[]) ?? [], stock: (st.data as StockFila[]) ?? [] }
+    const campos = (c.data as Campo[]) ?? []
+    const { data: lotes } = campos.length ? await supabase.from('lotes').select('*').in('campo_id', campos.map((x) => x.id)).order('nombre') : { data: [] }
+    return { silos: (s.data as Silo[]) ?? [], stock: (st.data as StockFila[]) ?? [], campos, lotes: (lotes as Lote[]) ?? [] }
   }, [empresa.id])
 
   const silos = (datos?.silos ?? []).filter((s) => s.activo || s.id === f.silo || s.id === f.siloDestino)
@@ -125,6 +132,10 @@ export function OperacionModal({ empresa, existente, onCerrar, onGuardado }: Pro
       p_comprobante: f.comprobante || null,
       p_observaciones: f.observaciones || null,
       p_lineas: lineas,
+      p_lote_id: f.tipo === 'ingreso' && f.motivo === 'cosecha' && f.lote ? f.lote : null,
+      p_contraparte: f.contraparte || null,
+      p_transportista: f.transportista || null,
+      p_localidad: f.localidad || null,
     })
     if (error) {
       avisar(mensajeError(error), 'error')
@@ -233,13 +244,41 @@ export function OperacionModal({ empresa, existente, onCerrar, onGuardado }: Pro
       )}
 
       <div className="form-grid mt">
+        {f.tipo === 'ingreso' && f.motivo === 'cosecha' && (
+          <label>
+            Lote de origen
+            <select value={f.lote} onChange={(e) => set({ lote: e.target.value })}>
+              <option value="">Sin especificar</option>
+              {datos?.lotes.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {datos.campos.find((c) => c.id === l.campo_id)?.nombre} · {l.nombre}
+                </option>
+              ))}
+            </select>
+            <small className="field-help">Permite calcular el rinde por lote en "Producción".</small>
+          </label>
+        )}
+        {(f.tipo === 'salida' || f.tipo === 'ingreso') && (
+          <label>
+            {f.tipo === 'salida' ? 'Destino (acopio / comprador)' : 'Proveedor / procedencia'}
+            <input value={f.contraparte} onChange={(e) => set({ contraparte: e.target.value })} placeholder={f.tipo === 'salida' ? 'Ej.: ROAGRO, Dimaflo, ACA' : ''} />
+          </label>
+        )}
+        <label>
+          Transportista (flete)
+          <input value={f.transportista} onChange={(e) => set({ transportista: e.target.value })} />
+        </label>
+        <label>
+          Localidad
+          <input value={f.localidad} onChange={(e) => set({ localidad: e.target.value })} placeholder="Ej.: Burzaco, Toledo, Rosario" />
+        </label>
         <label>
           Concepto
           <input value={f.concepto} onChange={(e) => set({ concepto: e.target.value })} placeholder="Ej.: Cosecha lote Norte" />
         </label>
         <label>
           Comprobante
-          <input value={f.comprobante} onChange={(e) => set({ comprobante: e.target.value })} placeholder="Carta de porte, ticket, etc." />
+          <input value={f.comprobante} onChange={(e) => set({ comprobante: e.target.value })} placeholder="Carta de porte, ticket de balanza…" />
         </label>
       </div>
       <label className="full">

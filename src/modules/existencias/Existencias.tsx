@@ -8,12 +8,14 @@ import { StockReporte } from './StockReporte'
 import { MovimientosStock } from './MovimientosStock'
 import { Silos } from './Silos'
 import { OperacionModal } from './OperacionModal'
+import { Produccion } from './Produccion'
+import { CamposLotes } from './CamposLotes'
 
-type Seccion = 'stock' | 'movimientos' | 'silos'
+type Seccion = 'stock' | 'movimientos' | 'produccion' | 'silos' | 'lotes'
 
 export function Existencias({ seccion }: { seccion?: string }) {
   const { empresa } = useApp()
-  const activa: Seccion = seccion === 'movimientos' || seccion === 'silos' ? seccion : 'stock'
+  const activa: Seccion = (['movimientos', 'produccion', 'silos', 'lotes'] as const).find((s) => s === seccion) ?? 'stock'
   const [nueva, setNueva] = useState(false)
   const [version, setVersion] = useState(0)
 
@@ -22,7 +24,7 @@ export function Existencias({ seccion }: { seccion?: string }) {
       <PageHeading
         eyebrow={`EXISTENCIAS · ${empresa ? empresa.nombre.toUpperCase() : 'CONSOLIDADO'}`}
         title="Stock de granos"
-        sub="Silos, movimientos y stock discriminado por vía."
+        sub="Stock por silo y vía, movimientos, producción y rinde por lote."
       >
         {empresa ? (
           <button className="primary" onClick={() => setNueva(true)}>
@@ -38,7 +40,9 @@ export function Existencias({ seccion }: { seccion?: string }) {
         items={[
           ['stock', 'Stock actual'],
           ['movimientos', 'Movimientos'],
+          ['produccion', 'Producción'],
           ['silos', 'Silos y ubicaciones'],
+          ['lotes', 'Campos y lotes'],
         ]}
         activo={activa}
         onCambiar={(s) => navegar(`existencias/${s}`)}
@@ -46,7 +50,9 @@ export function Existencias({ seccion }: { seccion?: string }) {
 
       {activa === 'stock' && <StockReporte key={version} />}
       {activa === 'movimientos' && <MovimientosStock key={version} />}
+      {activa === 'produccion' && <Produccion key={version} />}
       {activa === 'silos' && <Silos />}
+      {activa === 'lotes' && <CamposLotes />}
 
       {nueva && empresa && (
         <OperacionModal

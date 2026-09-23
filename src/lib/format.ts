@@ -11,6 +11,10 @@ export const aNumero = (v: unknown) => Number(v ?? 0) || 0
 export const kg = (v: unknown) => `${n0.format(aNumero(v))} kg`
 export const toneladas = (v: unknown) => `${n3.format(aNumero(v) / 1000)} t`
 export const quintales = (v: unknown) => `${n2.format(aNumero(v))} qq`
+// Cantidades ya expresadas en toneladas (arrendamientos). 1 t = 10 qq.
+export const tn = (v: unknown) => `${n3.format(aNumero(v))} t`
+export const tnYqq = (v: unknown) => `${n3.format(aNumero(v))} t · ${n0.format(aNumero(v) * 10)} qq`
+export const mesAnio = (v: string) => `${MESES[Number(v.slice(5, 7)) - 1]?.slice(0, 3)} ${v.slice(0, 4)}`
 export const pesos = (v: unknown) => `$ ${n2.format(aNumero(v))}`
 export const numero = (v: unknown, decimales = 2) => num(decimales).format(aNumero(v))
 export const porcentaje = (v: unknown) => `${n2.format(aNumero(v))} %`

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Ban, FileDown, Pencil, Plus } from 'lucide-react'
+import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
 import type { Arrendatario, Campo, Cobro, Contrato } from '../../lib/db'
-import { fecha, numero, pesos, porcentaje, quintales, sumar } from '../../lib/format'
+import { fecha, pesos, porcentaje, sumar, tn } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { AnularModal, avisar, Cargando, Card, ErrorCarga, EstadoPill, Vacio } from '../../components/ui'
 import { CobroModal } from './CobroModal'
@@ -25,8 +26,14 @@ export async function cargarContratos(empresaId: string): Promise<ContratoConNom
   }))
 }
 
+const periodoTexto = (desde: string) => `${desde.slice(0, 4)}/${Number(desde.slice(0, 4)) + 1}`
+const control = (c: Cobro) => (c.importe_recibido === null ? null : Math.round((Number(c.importe_neto) - Number(c.importe_recibido)) * 100) / 100)
+
 export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: number; cerrado: boolean }) {
+  const { vias, nombreVia } = useApp()
   const [contrato, setContrato] = useState('')
+  const [via, setVia] = useState('')
+  const [soloPendientes, setSoloPendientes] = useState(false)
   const [anulados, setAnulados] = useState(false)
   const [editando, setEditando] = useState<Cobro | 'nuevo' | null>(null)
   const [anulando, setAnulando] = useState<Cobro | null>(null)
@@ -46,7 +53,9 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
   if (!datos) return null
 
   const nombre = (id: string) => datos.contratos.find((c) => c.id === id)?.nombre ?? ''
-  const filas = datos.cobros.filter((c) => (anulados || c.estado === 'vigente') && (!contrato || c.contrato_id === contrato))
+  const filas = datos.cobros.filter(
+    (c) => (anulados || c.estado === 'vigente') && (!contrato || c.contrato_id === contrato) && (!via || c.via_id === Number(via)) && (!soloPendientes || !c.fecha_cobro),
+  )
   const vigentes = filas.filter((c) => c.estado === 'vigente')
 
   const anular = async (motivo: string) => {
@@ -64,14 +73,19 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
     exportarCsv(
       `cobros-arrendamiento-${anio}`,
       [
-        { titulo: 'Fecha', valor: (c: Cobro) => fecha(c.fecha) },
+        { titulo: 'Fecha de emisión', valor: (c: Cobro) => fecha(c.fecha) },
+        { titulo: 'Fecha de cobro', valor: (c) => fecha(c.fecha_cobro) },
         { titulo: 'Contrato', valor: (c) => nombre(c.contrato_id) },
-        { titulo: 'Quintales', valor: (c) => Number(c.quintales) },
-        { titulo: 'Precio por qq', valor: (c) => Number(c.precio_qq) },
-        { titulo: 'Importe bruto', valor: (c) => Number(c.importe_bruto) },
+        { titulo: 'Año de contrato', valor: (c) => periodoTexto(c.periodo_desde) },
+        { titulo: 'Vía', valor: (c) => nombreVia(c.via_id) },
+        { titulo: 'Toneladas', valor: (c) => Number(c.toneladas) },
+        { titulo: 'Precio por t', valor: (c) => Number(c.precio_tn) },
+        { titulo: 'A facturar', valor: (c) => Number(c.importe_bruto) },
         { titulo: 'Alícuota RG 830 (%)', valor: (c) => Number(c.alicuota_retencion) },
-        { titulo: 'Retención Ganancias', valor: (c) => Number(c.retencion_ganancias) },
-        { titulo: 'Neto percibido', valor: (c) => Number(c.importe_neto) },
+        { titulo: 'Retención', valor: (c) => Number(c.retencion_ganancias) },
+        { titulo: 'Neto', valor: (c) => Number(c.importe_neto) },
+        { titulo: 'Transferencia recibida', valor: (c) => (c.importe_recibido === null ? null : Number(c.importe_recibido)) },
+        { titulo: 'Control', valor: (c) => control(c) },
         { titulo: 'Comprobante', valor: (c) => c.comprobante },
         { titulo: 'Observaciones', valor: (c) => c.observaciones },
         { titulo: 'Estado', valor: (c) => c.estado },
@@ -91,6 +105,18 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
             </option>
           ))}
         </select>
+        <select value={via} onChange={(e) => setVia(e.target.value)} aria-label="Vía">
+          <option value="">Todas las vías</option>
+          {vias.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.nombre}
+            </option>
+          ))}
+        </select>
+        <label className="check inline">
+          <input type="checkbox" checked={soloPendientes} onChange={(e) => setSoloPendientes(e.target.checked)} />
+          Solo sin fecha de cobro
+        </label>
         <label className="check inline">
           <input type="checkbox" checked={anulados} onChange={(e) => setAnulados(e.target.checked)} />
           Ver anulados
@@ -102,8 +128,8 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
       </div>
 
       <Card
-        titulo={`Cobros del ejercicio ${anio}`}
-        detalle="Quintales cobrados, precio, importe bruto, retención de Ganancias (RG 830) y neto percibido."
+        titulo={`Cobros emitidos en ${anio}`}
+        detalle="Toneladas × precio = a facturar; menos retención = neto; se controla contra la transferencia recibida."
         className="table-card"
         acciones={
           !cerrado && (
@@ -122,58 +148,73 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
             <table>
               <thead>
                 <tr>
-                  <th>Fecha</th>
+                  <th>Emisión / cobro</th>
                   <th>Contrato</th>
-                  <th className="right">Quintales</th>
-                  <th className="right">Precio / qq</th>
-                  <th className="right">Bruto</th>
+                  <th className="right">Toneladas</th>
+                  <th className="right">Precio / t</th>
+                  <th className="right">A facturar</th>
                   <th className="right">Retención</th>
-                  <th className="right">Neto percibido</th>
+                  <th className="right">Neto</th>
+                  <th className="right">Recibido / control</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {filas.map((c) => (
-                  <tr key={c.id} className={c.estado === 'anulado' ? 'anulada' : ''}>
-                    <td className="nowrap">{fecha(c.fecha)}</td>
-                    <td>
-                      <b>{nombre(c.contrato_id)}</b> <EstadoPill estado={c.estado} />
-                      {c.comprobante && <small className="muted block">Comp.: {c.comprobante}</small>}
-                      {c.motivo_anulacion && <small className="muted block">Anulado: {c.motivo_anulacion}</small>}
-                    </td>
-                    <td className="right num">{quintales(c.quintales)}</td>
-                    <td className="right num">{pesos(c.precio_qq)}</td>
-                    <td className="right num">{pesos(c.importe_bruto)}</td>
-                    <td className="right num warning">
-                      {pesos(c.retencion_ganancias)}
-                      <small className="muted block">{porcentaje(c.alicuota_retencion)}</small>
-                    </td>
-                    <td className="right num positive">
-                      <b>{pesos(c.importe_neto)}</b>
-                    </td>
-                    <td className="row-actions">
-                      {c.estado === 'vigente' && !cerrado && (
-                        <>
-                          <button className="icon-button" title="Editar" onClick={() => setEditando(c)}>
-                            <Pencil size={16} />
-                          </button>
-                          <button className="icon-button" title="Anular" onClick={() => setAnulando(c)}>
-                            <Ban size={16} />
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {filas.map((c) => {
+                  const ctrl = control(c)
+                  return (
+                    <tr key={c.id} className={c.estado === 'anulado' ? 'anulada' : ''}>
+                      <td className="nowrap">
+                        {fecha(c.fecha)}
+                        <small className="muted block">{c.fecha_cobro ? `Cobro ${fecha(c.fecha_cobro)}` : 'Sin cobrar'}</small>
+                      </td>
+                      <td>
+                        <b>{nombre(c.contrato_id)}</b> <EstadoPill estado={c.estado} />
+                        <small className="muted block">
+                          Año {periodoTexto(c.periodo_desde)} · <span className={`pill via${c.via_id}`}>{nombreVia(c.via_id)}</span>
+                        </small>
+                        {c.comprobante && <small className="muted block">Comp.: {c.comprobante}</small>}
+                        {c.motivo_anulacion && <small className="muted block">Anulado: {c.motivo_anulacion}</small>}
+                      </td>
+                      <td className="right num">{tn(c.toneladas)}</td>
+                      <td className="right num">{pesos(c.precio_tn)}</td>
+                      <td className="right num">{pesos(c.importe_bruto)}</td>
+                      <td className="right num warning">
+                        {pesos(c.retencion_ganancias)}
+                        <small className="muted block">{porcentaje(c.alicuota_retencion)}</small>
+                      </td>
+                      <td className="right num positive">
+                        <b>{pesos(c.importe_neto)}</b>
+                      </td>
+                      <td className="right num">
+                        {c.importe_recibido === null ? '' : pesos(c.importe_recibido)}
+                        {ctrl !== null && <small className={`block ${ctrl === 0 ? 'muted' : 'warning'}`}>{ctrl === 0 ? 'OK' : `Dif. ${pesos(ctrl)}`}</small>}
+                      </td>
+                      <td className="row-actions">
+                        {c.estado === 'vigente' && !cerrado && (
+                          <>
+                            <button className="icon-button" title="Editar" onClick={() => setEditando(c)}>
+                              <Pencil size={16} />
+                            </button>
+                            <button className="icon-button" title="Anular" onClick={() => setAnulando(c)}>
+                              <Ban size={16} />
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
               <tfoot>
                 <tr>
                   <td colSpan={2}>Total</td>
-                  <td className="right num">{quintales(sumar(vigentes, (c) => c.quintales))}</td>
-                  <td className="right num">{sumar(vigentes, (c) => c.quintales) ? pesos(sumar(vigentes, (c) => c.importe_bruto) / sumar(vigentes, (c) => c.quintales)) : ''}</td>
+                  <td className="right num">{tn(sumar(vigentes, (c) => c.toneladas))}</td>
+                  <td className="right num">{sumar(vigentes, (c) => c.toneladas) ? pesos(sumar(vigentes, (c) => c.importe_bruto) / sumar(vigentes, (c) => c.toneladas)) : ''}</td>
                   <td className="right num">{pesos(sumar(vigentes, (c) => c.importe_bruto))}</td>
                   <td className="right num">{pesos(sumar(vigentes, (c) => c.retencion_ganancias))}</td>
                   <td className="right num">{pesos(sumar(vigentes, (c) => c.importe_neto))}</td>
+                  <td className="right num">{pesos(sumar(vigentes, (c) => c.importe_recibido))}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -186,7 +227,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
         <CobroModal contratos={datos.contratos} existente={editando === 'nuevo' ? undefined : editando} anio={anio} onCerrar={() => setEditando(null)} onGuardado={recargar} />
       )}
       {anulando && (
-        <AnularModal descripcion={`Cobro del ${fecha(anulando.fecha)} · ${numero(anulando.quintales)} qq · ${nombre(anulando.contrato_id)}`} onCerrar={() => setAnulando(null)} onAnular={anular} />
+        <AnularModal descripcion={`Cobro del ${fecha(anulando.fecha)} · ${tn(anulando.toneladas)} · ${nombre(anulando.contrato_id)}`} onCerrar={() => setAnulando(null)} onAnular={anular} />
       )}
     </>
   )

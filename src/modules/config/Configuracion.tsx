@@ -70,7 +70,7 @@ export function Configuracion({ seccion }: { seccion?: string }) {
         <CatalogoCrud<TipoMovimientoSocio>
           tabla="tipos_movimiento_socio"
           titulo="Conceptos de cuenta corriente"
-          detalle="Definen en qué columna se registra cada movimiento. Haber: la sociedad le debe al socio. Debe: el socio le debe a la sociedad."
+          detalle="Definen en qué columna va cada movimiento. Debe: lo facturado por el socio (aumenta lo que la empresa le debe). Haber: lo cobrado por el socio."
           singular="Concepto"
           orden="orden"
           campos={[
@@ -81,9 +81,19 @@ export function Configuracion({ seccion }: { seccion?: string }) {
               tipo: 'select',
               requerido: true,
               opciones: [
-                { valor: 'haber', texto: 'Haber' },
-                { valor: 'debe', texto: 'Debe' },
+                { valor: 'debe', texto: 'Debe (facturado)' },
+                { valor: 'haber', texto: 'Haber (cobrado)' },
                 { valor: 'libre', texto: 'Libre (se elige al cargar)' },
+              ],
+            },
+            {
+              nombre: 'signo',
+              etiqueta: 'Signo',
+              tipo: 'select',
+              requerido: true,
+              opciones: [
+                { valor: '1', texto: 'Suma' },
+                { valor: '-1', texto: 'Resta (ej.: nota de crédito)' },
               ],
             },
             { nombre: 'orden', etiqueta: 'Orden', tipo: 'number', min: 0, paso: '1' },
@@ -91,7 +101,7 @@ export function Configuracion({ seccion }: { seccion?: string }) {
           ]}
           columnas={[
             { titulo: 'Concepto', valor: (t) => <b>{t.nombre}</b>, csv: (t) => t.nombre },
-            { titulo: 'Columna', valor: (t) => ({ debe: 'Debe', haber: 'Haber', libre: 'Libre' })[t.lado] },
+            { titulo: 'Columna', valor: (t) => ({ debe: 'Debe (facturado)', haber: 'Haber (cobrado)', libre: 'Libre' })[t.lado] + (t.signo === -1 ? ' · resta' : '') + (t.es_endoso ? ' · endoso' : '') },
             { titulo: 'Estado', valor: (t) => (t.activo ? 'Activo' : 'Inactivo') },
           ]}
         />

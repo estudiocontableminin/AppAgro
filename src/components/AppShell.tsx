@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Building2, ChevronDown, LayoutDashboard, LogOut, Menu, Settings, Sprout, Users, Warehouse, X } from 'lucide-react'
+import { Building2, ChevronDown, LayoutDashboard, LogOut, Menu, Settings, Users, Warehouse, X } from 'lucide-react'
+import { Logo, NOMBRE_APP } from './Logo'
 import { supabase } from '../lib/supabase'
 import { navegar, useRuta } from '../lib/hooks'
 import { useApp } from '../context/AppContext'
@@ -16,9 +17,9 @@ export function AppShell() {
   const ruta = useRuta()
   const [menu, setMenu] = useState(false)
 
-  // Cuentas corrientes solo para la empresa con socios; Arrendamientos solo para la que arrienda.
+  // Cuentas corrientes: empresas con socios (y consolidado); Arrendamientos solo para la que arrienda.
   const disponible = (m: Modulo) => {
-    if (m === 'socios') return Boolean(empresa?.usa_socios)
+    if (m === 'socios') return !empresa || empresa.usa_socios
     if (m === 'arrendamientos') return Boolean(empresa?.usa_arrendamientos)
     return true
   }
@@ -48,9 +49,9 @@ export function AppShell() {
       <aside className={menu ? 'sidebar open' : 'sidebar'}>
         <div className="brand">
           <div className="brand-mark">
-            <Sprout size={25} />
+            <Logo size={25} />
           </div>
-          <span>App Agro</span>
+          <span>{NOMBRE_APP}</span>
           <button className="close" onClick={() => setMenu(false)} aria-label="Cerrar menú">
             <X size={20} />
           </button>
