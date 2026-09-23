@@ -1,4 +1,4 @@
--- Campo Claro · esquema inicial para Supabase (PostgreSQL)
+-- App Agro · esquema inicial para Supabase (PostgreSQL)
 create extension if not exists "uuid-ossp";
 create table empresas (id uuid primary key default uuid_generate_v4(),nombre text not null unique,tipo text not null check(tipo in('sucesion','sociedad')),activa boolean not null default true,created_at timestamptz not null default now());
 create table campanias (id uuid primary key default uuid_generate_v4(),nombre text not null unique,fecha_desde date not null,fecha_hasta date not null,activa boolean not null default true,check(fecha_hasta>=fecha_desde));

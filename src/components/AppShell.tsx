@@ -42,7 +42,7 @@ export function AppShell({ onSignOut }: { onSignOut: () => void }) {
           <div className="brand-mark">
             <Sprout size={25} />
           </div>
-          <span>Campo Claro</span>
+          <span>App Agro</span>
           <button className="close" onClick={() => setMenu(false)}>
             <X size={20} />
           </button>

@@ -22,7 +22,7 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
 
-  if (!ready) return <div className="loading-screen">Conectando con AppAgro…</div>
+  if (!ready) return <div className="loading-screen">Conectando con App Agro…</div>
   if (supabase && !session) return <AuthScreen />
   return <AppShell onSignOut={() => supabase?.auth.signOut()} />
 }

@@ -26,7 +26,7 @@ export function AuthScreen() {
         <div className="brand-mark">
           <Sprout size={26} />
         </div>
-        <p className="eyebrow">APPAGRO</p>
+        <p className="eyebrow">APP AGRO</p>
         <h1>{login ? 'Ingresar a la gestión' : 'Crear acceso inicial'}</h1>
         <p className="sub">{login ? 'Usá tu cuenta autorizada para continuar.' : 'Creá la primera cuenta administradora de la aplicación.'}</p>
         <form onSubmit={submit}>

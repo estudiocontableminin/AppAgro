@@ -1,4 +1,4 @@
-# Campo Claro
+# App Agro
 
 Aplicación de gestión agropecuaria para Sucesión Indivisa y Sol Negro.
 
