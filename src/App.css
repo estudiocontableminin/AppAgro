@@ -641,8 +641,30 @@ td {
   padding: 34px;
   box-shadow: 0 14px 35px #29402c12;
 }
+.auth-brand {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-bottom: 26px;
+}
 .auth-card .brand-mark {
-  margin-bottom: 23px;
+  height: 56px;
+  width: 56px;
+  border-radius: 14px;
+}
+.auth-name {
+  font-family: Fraunces, serif;
+  font-size: 28px;
+  font-weight: 600;
+  color: #203727;
+  text-align: center;
+}
+.auth-card h1 {
+  font-size: 20px;
+  text-align: center;
+}
+.auth-card > .sub {
+  text-align: center;
 }
 .auth-card form {
   display: grid;

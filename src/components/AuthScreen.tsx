@@ -8,10 +8,12 @@ function AuthCard({ titulo, sub, children }: { titulo: string; sub: string; chil
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="brand-mark">
-          <Logo size={26} />
+        <div className="auth-brand">
+          <div className="brand-mark">
+            <Logo size={34} />
+          </div>
+          <p className="auth-name">{NOMBRE_APP}</p>
         </div>
-        <p className="eyebrow">{NOMBRE_APP.toUpperCase()}</p>
         <h1>{titulo}</h1>
         <p className="sub">{sub}</p>
         {children}
