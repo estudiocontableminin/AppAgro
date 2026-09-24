@@ -18,8 +18,10 @@
   align-items: center;
   gap: 10px;
   color: white;
-  font-family: Fraunces, serif;
-  font-size: 20px;
+  font-family: Cinzel, serif;
+  font-weight: 700;
+  letter-spacing: 1px;
+  font-size: 17px;
   padding: 1px 10px 37px;
 }
 .brand-mark {
@@ -653,11 +655,22 @@ td {
   border-radius: 14px;
 }
 .auth-name {
-  font-family: Fraunces, serif;
-  font-size: 28px;
-  font-weight: 600;
+  font-family: Cinzel, serif;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 2px;
   color: #203727;
   text-align: center;
+  line-height: 1.1;
+}
+.auth-name::after {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 2px;
+  margin: 10px auto 0;
+  border-radius: 2px;
+  background: #c4a865;
 }
 .auth-card h1 {
   font-size: 20px;
