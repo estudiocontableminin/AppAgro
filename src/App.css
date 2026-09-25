@@ -772,6 +772,7 @@ button:disabled {
 
 /* Pestañas */
 .tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   border-bottom: 1px solid #e2e8e0;
@@ -1070,6 +1071,66 @@ label.stacked {
   }
   .modal-backdrop {
     padding: 8px;
+  }
+  /* Tarjetas de resumen: de a dos, sin ícono, para no scrollear tanto. */
+  .metrics,
+  .metrics.compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metric {
+    min-height: 0;
+    padding: 12px;
+  }
+  .metric-icon {
+    display: none;
+  }
+  .metric h2 {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+  .metric p {
+    font-size: 11px;
+  }
+  .card {
+    padding: 15px;
+  }
+  .card-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  /* Tablas: más compactas y con la primera columna fija al deslizar de costado. */
+  .table-wrap {
+    margin: 0 -15px;
+  }
+  table {
+    font-size: 12px;
+  }
+  th {
+    padding: 9px 10px;
+  }
+  td {
+    padding: 10px;
+  }
+  thead th:first-child,
+  tbody td:first-child,
+  tfoot td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 150px;
+    background: #fff;
+    box-shadow: 1px 0 0 #edf0ed;
+  }
+  thead th:first-child {
+    background: #fafbfa;
+  }
+  tfoot td:first-child {
+    background: #f6f8f5;
+  }
+  .brand {
+    font-size: 15px;
+    white-space: nowrap;
   }
   .modal {
     padding: 18px;

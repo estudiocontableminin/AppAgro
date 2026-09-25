@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CheckCircle2, Inbox, TriangleAlert, X } from 'lucide-react'
 
 // ---------- Avisos flotantes ----------
@@ -101,8 +101,15 @@ export function AnularModal({ descripcion, onCerrar, onAnular }: { descripcion: 
 
 // ---------- Pestañas ----------
 export function Tabs<T extends string>({ items, activo, onCambiar }: { items: [T, string][]; activo: T; onCambiar: (t: T) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  // En pantallas angostas las pestañas se deslizan: lleva la activa a la vista.
+  useEffect(() => {
+    const cont = ref.current
+    const tab = cont?.querySelector<HTMLElement>('.tab.active')
+    if (cont && tab) cont.scrollLeft = tab.offsetLeft - (cont.clientWidth - tab.offsetWidth) / 2
+  }, [activo])
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={ref}>
       {items.map(([id, texto]) => (
         <button key={id} role="tab" aria-selected={activo === id} className={activo === id ? 'tab active' : 'tab'} onClick={() => onCambiar(id)}>
           {texto}
