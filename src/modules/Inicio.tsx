@@ -48,7 +48,8 @@ export function Inicio() {
   const saldoSocios = sumar(datos.socios, (s) => s.saldo)
   const saldosPorSocio = [...datos.socios.reduce((m, s) => m.set(s.nombre, (m.get(s.nombre) ?? 0) + Number(s.saldo)), new Map<string, number>())]
   const pendiente = sumar(datos.arriendos, (a) => a.pendiente)
-  const sinConfigurar = campanias.length === 0 || cultivos.length === 0
+  // La guía de configuración inicial es solo para el estudio: al cliente no se le muestra.
+  const sinConfigurar = perfil.rol === 'estudio' && (campanias.length === 0 || cultivos.length === 0)
 
   return (
     <>
