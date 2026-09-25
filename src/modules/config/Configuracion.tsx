@@ -121,7 +121,7 @@ export function Configuracion({ seccion }: { seccion?: string }) {
           campos={[
             { nombre: 'vigencia_desde', etiqueta: 'Vigente desde', tipo: 'date', requerido: true },
             { nombre: 'alicuota', etiqueta: 'Alícuota (%)', tipo: 'number', requerido: true, min: 0, paso: '0.001' },
-            { nombre: 'minimo_no_sujeto', etiqueta: 'Mínimo no sujeto a retención ($)', tipo: 'number', requerido: true, min: 0, paso: '0.01' },
+            { nombre: 'minimo_no_sujeto', etiqueta: 'Mínimo no sujeto mensual ($)', tipo: 'number', requerido: true, min: 0, paso: '0.01', ayuda: 'Se computa una vez por mes y por arrendatario; la alícuota se aplica sobre el excedente.' },
             { nombre: 'observaciones', etiqueta: 'Observaciones', tipo: 'textarea' },
           ]}
           columnas={[

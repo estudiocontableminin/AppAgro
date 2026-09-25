@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
@@ -13,11 +13,22 @@ const redondear = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d
 
 export const CONCEPTOS: Record<ConceptoCobro, string> = { arrendamiento: 'Arrendamiento', riego: 'Servicio de riego', otro: 'Otro concepto' }
 
-// Retención sugerida RG 830: (bruto − mínimo no sujeto) × alícuota, nunca negativa.
-// Es una sugerencia por pago; el importe final se corrige con el del certificado de retención.
-export function calcularRetencion(bruto: number, param: ParametroRetencion | undefined) {
-  if (!param) return 0
-  return redondear(Math.max(0, bruto - Number(param.minimo_no_sujeto)) * (Number(param.alicuota) / 100))
+// Pagos anteriores del mismo arrendatario en el mes, sujetos a retención.
+export type AcumuladoMes = { bruto: number; retenido: number; pagos: number }
+const SIN_ACUMULADO: AcumuladoMes = { bruto: 0, retenido: 0, pagos: 0 }
+
+// Retención sugerida RG 830. El mínimo no sujeto es mensual: se suman los pagos del mismo
+// arrendatario en el mes y la alícuota se aplica sobre el excedente, descontando lo ya retenido.
+// Es una sugerencia; el importe final se corrige con el del certificado de retención.
+export function calcularRetencion(bruto: number, alicuota: number, param: ParametroRetencion | undefined, acumulado: AcumuladoMes = SIN_ACUMULADO) {
+  if (!param || !(alicuota > 0)) return 0
+  const excedente = Math.max(0, acumulado.bruto + bruto - Number(param.minimo_no_sujeto))
+  return redondear(Math.max(0, excedente * (alicuota / 100) - acumulado.retenido))
+}
+
+const finDeMes = (d: string) => {
+  const [a, m] = d.split('-').map(Number)
+  return `${d.slice(0, 7)}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`
 }
 
 export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }: Props) {
@@ -45,6 +56,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
   // Si el usuario edita a mano el bruto o la retención, dejamos de recalcularlos.
   const [brutoManual, setBrutoManual] = useState(Boolean(existente))
   const [retencionManual, setRetencionManual] = useState(Boolean(existente))
+  const [alicuotaManual, setAlicuotaManual] = useState(Boolean(existente))
 
   const contrato = contratos.find((c) => c.id === f.contrato_id)
   const unidad = contrato?.unidad ?? 't'
@@ -61,17 +73,47 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
 
   const vigente = (fechaCobro: string) => datos?.parametros.find((p) => p.vigencia_desde <= fechaCobro)
 
-  const recalcular = (c: typeof f, bm = brutoManual, rm = retencionManual) => {
+  // La retención se practica al pagar: el mes lo define la fecha de cobro (o la de emisión si falta).
+  const fechaPago = f.fecha_cobro || f.fecha
+  const mes = fechaPago.slice(0, 7)
+  const { datos: previos } = useDatos(async () => {
+    if (!contrato || !mes) return []
+    const ids = contratos.filter((c) => c.arrendatario_id === contrato.arrendatario_id).map((c) => c.id)
+    const ini = `${mes}-01`
+    const fin = finDeMes(ini)
+    const { data } = await supabase
+      .from('cobros_arrendamiento')
+      .select('id, concepto, fecha, fecha_cobro, importe_bruto, alicuota_retencion, retencion_ganancias')
+      .in('contrato_id', ids)
+      .eq('estado', 'vigente')
+      .or(`and(fecha_cobro.gte.${ini},fecha_cobro.lte.${fin}),and(fecha_cobro.is.null,fecha.gte.${ini},fecha.lte.${fin})`)
+    return (data as Cobro[]) ?? []
+  }, [contrato?.arrendatario_id, mes])
+
+  // Pagos del mismo arrendatario y concepto en el mes, anteriores o del mismo día, sujetos a retención.
+  const acumuladoPara = (c: typeof f): AcumuladoMes => {
+    const hasta = c.fecha_cobro || c.fecha
+    const lista = (previos ?? []).filter(
+      (p) => p.id !== existente?.id && p.concepto === c.concepto && Number(p.alicuota_retencion) > 0 && (p.fecha_cobro || p.fecha) <= hasta && (p.fecha_cobro || p.fecha).slice(0, 7) === hasta.slice(0, 7),
+    )
+    return { bruto: lista.reduce((t, p) => t + Number(p.importe_bruto), 0), retenido: lista.reduce((t, p) => t + Number(p.retencion_ganancias), 0), pagos: lista.length }
+  }
+
+  const recalcular = (c: typeof f, bm = brutoManual, rm = retencionManual, am = alicuotaManual) => {
     const r = { ...c }
     if (!bm && r.concepto === 'arrendamiento') r.importe_bruto = c.cantidad && c.precio ? String(redondear(Number(c.cantidad) * Number(c.precio))) : ''
-    const param = vigente(r.fecha)
-    if (!rm) {
-      r.alicuota_retencion = param ? String(param.alicuota) : '0'
-      r.retencion_ganancias = String(calcularRetencion(Number(r.importe_bruto || 0), param))
-    }
+    const param = vigente(r.fecha_cobro || r.fecha)
+    if (!am) r.alicuota_retencion = param ? String(param.alicuota) : '0'
+    if (!rm) r.retencion_ganancias = String(calcularRetencion(Number(r.importe_bruto || 0), Number(r.alicuota_retencion || 0), param, acumuladoPara(r)))
     return r
   }
   const set = (cambios: Partial<typeof f>) => setF((x) => recalcular({ ...x, ...cambios }))
+
+  // Cuando terminan de llegar los parámetros o los pagos del mes, se actualiza la retención sugerida.
+  useEffect(() => {
+    if (!existente) setF((x) => recalcular(x))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datos, previos])
 
   // Año de contrato sugerido: el más antiguo ya iniciado que todavía tiene pendiente.
   const periodos = datos?.periodos ?? []
@@ -80,7 +122,8 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
 
   const neto = Number(f.importe_bruto || 0) - Number(f.retencion_ganancias || 0)
   const control = f.importe_recibido === '' ? null : redondear(neto - Number(f.importe_recibido))
-  const param = vigente(f.fecha)
+  const param = vigente(fechaPago)
+  const acumulado = acumuladoPara(f)
 
   const guardar = async () => {
     if (esGrano && !(Number(f.cantidad) > 0)) {
@@ -232,8 +275,8 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
               step="0.001"
               value={f.alicuota_retencion}
               onChange={(e) => {
-                setRetencionManual(true)
-                setF((x) => ({ ...x, alicuota_retencion: e.target.value }))
+                setAlicuotaManual(true)
+                setF((x) => recalcular({ ...x, alicuota_retencion: e.target.value }, brutoManual, retencionManual, true))
               }}
             />
           </label>
@@ -253,13 +296,19 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
         </div>
         <p className="hint">
           {param
-            ? `Parámetros vigentes desde ${fmtFecha(param.vigencia_desde)}: alícuota ${param.alicuota} %, mínimo no sujeto ${pesos(param.minimo_no_sujeto)}.`
+            ? `Vigente desde ${fmtFecha(param.vigencia_desde)}: alícuota ${param.alicuota} % sobre el excedente del mínimo no sujeto mensual de ${pesos(param.minimo_no_sujeto)}.`
             : 'No hay parámetros de retención cargados (Configuración → Retenciones RG 830). Ingresá la retención manualmente.'}{' '}
-          Si no hubo retención (por ejemplo, un cobro sin factura), dejala en cero.
-          {retencionManual && (
+          {param && acumulado.pagos > 0 && (
+            <>
+              Ya hay {acumulado.pagos} {acumulado.pagos === 1 ? 'pago' : 'pagos'} de este arrendatario en el mes por {pesos(acumulado.bruto)} (retenido {pesos(acumulado.retenido)}): el mínimo se
+              computa una sola vez en el mes.{' '}
+            </>
+          )}
+          Si no hubo retención (por ejemplo, un cobro sin factura), poné la alícuota en cero.
+          {(retencionManual || alicuotaManual) && (
             <>
               {' '}
-              <button type="button" className="link" onClick={() => (setRetencionManual(false), setF((x) => recalcular(x, brutoManual, false)))}>
+              <button type="button" className="link" onClick={() => (setRetencionManual(false), setAlicuotaManual(false), setF((x) => recalcular(x, brutoManual, false, false)))}>
                 Recalcular retención
               </button>
             </>
