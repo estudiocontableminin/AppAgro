@@ -33,7 +33,8 @@ export function Contratos({ empresaId }: { empresaId: string }) {
         filtro={{ empresa_id: empresaId }}
         orden="fecha_inicio"
         onCambio={recargar}
-        valoresIniciales={{ unidad: 't', servicio_riego: false }}
+        // Los contratos suelen pactarse en qq de soja: se proponen por defecto.
+        valoresIniciales={{ unidad: 'qq', servicio_riego: false, cultivo_id: cultivos.find((c) => /soja/i.test(c.nombre))?.id ?? '' }}
         calcular={(v) => {
           // Completa las toneladas a partir de hectáreas y qq/ha, si ambos están cargados.
           const ha = Number(v.superficie_ha)
