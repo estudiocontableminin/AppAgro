@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Banknote, FileDown, Receipt, Scale, Wheat } from 'lucide-react'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
-import type { ResumenContrato } from '../../lib/db'
+import { liquidadoT, type ResumenContrato } from '../../lib/db'
 import { fecha, pesos, sumar, tn, tnYqq } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { Metric } from '../../components/Metric'
@@ -21,6 +21,7 @@ export function Resumen({ empresaId, anio, cerrado }: { empresaId: string; anio:
   if (cargando && !datos) return <Cargando />
   const filas = datos ?? []
   const t = (campo: keyof ResumenContrato) => sumar(filas, (f) => f[campo])
+  const liquidado = sumar(filas, liquidadoT)
 
   const exportar = () =>
     exportarCsv(
@@ -37,8 +38,11 @@ export function Resumen({ empresaId, anio, cerrado }: { empresaId: string; anio:
         { titulo: `Devengado ${anio} (t)`, valor: (f) => Number(f.devengado_ejercicio) },
         { titulo: 'Devengado a la fecha (t)', valor: (f) => Number(f.devengado_a_la_fecha) },
         { titulo: 'Ajustes (t)', valor: (f) => Number(f.ajustes) },
+        { titulo: 'Liquidado (t)', valor: (f) => liquidadoT(f) },
+        { titulo: 'Pendiente de liquidar (t)', valor: (f) => Number(f.pendiente) },
         { titulo: 'Cobrado (t)', valor: (f) => Number(f.cobrado_t) },
-        { titulo: 'Pendiente (t)', valor: (f) => Number(f.pendiente) },
+        { titulo: 'Liquidado sin cobrar (t)', valor: (f) => Number(f.sin_cobrar_t ?? 0) },
+        { titulo: 'Liquidado sin cobrar ($)', valor: (f) => Number(f.sin_cobrar_bruto ?? 0) },
         { titulo: 'Cobrado bruto ($)', valor: (f) => Number(f.cobrado_bruto) },
         { titulo: 'Retención Ganancias RG 830 ($)', valor: (f) => Number(f.retenciones) },
         { titulo: 'Neto percibido ($)', valor: (f) => Number(f.cobrado_neto) },
@@ -50,9 +54,9 @@ export function Resumen({ empresaId, anio, cerrado }: { empresaId: string; anio:
     <>
       <section className="metrics">
         <Metric icon={<Wheat />} label="Devengado a la fecha" value={tn(t('devengado_a_la_fecha') + t('ajustes'))} detail={`Del ejercicio completo: ${tn(t('devengado_ejercicio'))}`} tone="purple" />
-        <Metric icon={<Receipt />} label="Cobrado" value={tn(t('cobrado_t'))} detail={`Bruto ${pesos(t('cobrado_bruto'))}`} tone="green" />
-        <Metric icon={<Scale />} label="Pendiente de cobro" value={tnYqq(t('pendiente'))} detail={`Incluye ${tn(t('saldo_anterior'))} de ejercicios anteriores`} tone="amber" />
-        <Metric icon={<Banknote />} label="Neto percibido" value={pesos(t('cobrado_neto'))} detail={`Retenciones RG 830: ${pesos(t('retenciones'))}`} tone="blue" />
+        <Metric icon={<Receipt />} label="Liquidado" value={tn(liquidado)} detail={`Sin cobrar: ${tn(t('sin_cobrar_t'))} · ${pesos(t('sin_cobrar_bruto'))}`} tone="green" />
+        <Metric icon={<Scale />} label="Pendiente de liquidar" value={tnYqq(t('pendiente'))} detail={`Incluye ${tn(t('saldo_anterior'))} de ejercicios anteriores`} tone="amber" />
+        <Metric icon={<Banknote />} label="Neto percibido" value={pesos(t('cobrado_neto'))} detail={`${tn(t('cobrado_t'))} cobradas · Retenciones ${pesos(t('retenciones'))}`} tone="blue" />
       </section>
 
       <Card
@@ -78,8 +82,9 @@ export function Resumen({ empresaId, anio, cerrado }: { empresaId: string; anio:
                   <th className="right">Saldo anterior</th>
                   <th className="right">Devengado a la fecha</th>
                   <th className="right">Ajustes</th>
+                  <th className="right">Liquidado</th>
+                  <th className="right">Pendiente de liquidar</th>
                   <th className="right">Cobrado</th>
-                  <th className="right">Pendiente</th>
                   <th className="right">Neto percibido</th>
                 </tr>
               </thead>
@@ -97,9 +102,13 @@ export function Resumen({ empresaId, anio, cerrado }: { empresaId: string; anio:
                     <td className="right num">{tn(f.saldo_anterior)}</td>
                     <td className="right num">{tn(f.devengado_a_la_fecha)}</td>
                     <td className="right num">{Number(f.ajustes) ? tn(f.ajustes) : ''}</td>
-                    <td className="right num positive">{tn(f.cobrado_t)}</td>
+                    <td className="right num">{tn(liquidadoT(f))}</td>
                     <td className={`right num ${Number(f.pendiente) > 0 ? 'warning' : ''}`}>
                       <b>{tn(f.pendiente)}</b>
+                    </td>
+                    <td className="right num positive">
+                      {tn(f.cobrado_t)}
+                      {Number(f.sin_cobrar_t) > 0 && <small className="warning block">Sin cobrar {tn(f.sin_cobrar_t)}</small>}
                     </td>
                     <td className="right num">{pesos(f.cobrado_neto)}</td>
                   </tr>
@@ -112,8 +121,9 @@ export function Resumen({ empresaId, anio, cerrado }: { empresaId: string; anio:
                   <td className="right num">{tn(t('saldo_anterior'))}</td>
                   <td className="right num">{tn(t('devengado_a_la_fecha'))}</td>
                   <td className="right num">{tn(t('ajustes'))}</td>
-                  <td className="right num">{tn(t('cobrado_t'))}</td>
+                  <td className="right num">{tn(liquidado)}</td>
                   <td className="right num">{tn(t('pendiente'))}</td>
+                  <td className="right num">{tn(t('cobrado_t'))}</td>
                   <td className="right num">{pesos(t('cobrado_neto'))}</td>
                 </tr>
               </tfoot>

@@ -28,7 +28,7 @@ export function Contratos({ empresaId }: { empresaId: string }) {
       <CatalogoCrud<Contrato>
         tabla="contratos_arrendamiento"
         titulo="Contratos de arrendamiento"
-        detalle="Toneladas anuales = hectáreas × qq por ha ÷ 10 (ej.: 1.260 ha × 7 qq ÷ 10 = 882 t). Si cambian las condiciones, cargá un contrato nuevo con su vigencia."
+        detalle="Toneladas anuales = hectáreas × qq por ha ÷ 10 (ej.: 1.260 ha × 7 qq ÷ 10 = 882 t). Si cambian las condiciones (por ejemplo, de 7,5 a 7 qq), acortá la vigencia del contrato y cargá uno nuevo: así no cambian los años anteriores."
         singular="Contrato"
         filtro={{ empresa_id: empresaId }}
         orden="fecha_inicio"

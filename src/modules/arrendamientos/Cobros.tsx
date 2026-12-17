@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ban, FileDown, Pencil, Plus } from 'lucide-react'
+import { Ban, CircleDollarSign, FileDown, Pencil, Plus } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
@@ -7,6 +7,7 @@ import type { Arrendatario, Campo, Cobro, Contrato } from '../../lib/db'
 import { enUnidad, fecha, pesos, porcentaje, sumar, tn } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { AnularModal, avisar, Cargando, Card, ErrorCarga, EstadoPill, Vacio } from '../../components/ui'
+import { CobranzaModal } from './CobranzaModal'
 import { CobroModal, CONCEPTOS } from './CobroModal'
 
 export type ContratoConNombre = Contrato & { nombre: string }
@@ -36,6 +37,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
   const [soloPendientes, setSoloPendientes] = useState(false)
   const [anulados, setAnulados] = useState(false)
   const [editando, setEditando] = useState<Cobro | 'nuevo' | null>(null)
+  const [cobrando, setCobrando] = useState<Cobro | null>(null)
   const [anulando, setAnulando] = useState<Cobro | null>(null)
 
   const { datos, error, cargando, recargar } = useDatos(async () => {
@@ -130,7 +132,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
       </div>
 
       <Card
-        titulo={`Cobros emitidos en ${anio}`}
+        titulo={`Liquidaciones y cobros emitidos en ${anio}`}
         detalle="Toneladas × precio = a facturar; menos retención = neto; se controla contra la transferencia recibida."
         className="table-card"
         acciones={
@@ -142,7 +144,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
           )
         }
       >
-        {cerrado && <p className="hint pad">El ejercicio {anio} está cerrado: los cobros no se pueden modificar.</p>}
+        {cerrado && <p className="hint pad">El ejercicio {anio} está cerrado: no se pueden cargar ni modificar liquidaciones. Sí podés registrar el cobro de las que quedaron pendientes.</p>}
         {filas.length === 0 ? (
           <Vacio titulo={`Sin cobros registrados en ${anio}`}>{datos.contratos.length ? '' : 'Primero cargá un contrato.'}</Vacio>
         ) : (
@@ -194,6 +196,11 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
                         {ctrl !== null && <small className={`block ${ctrl === 0 ? 'muted' : 'warning'}`}>{ctrl === 0 ? 'OK' : `Dif. ${pesos(ctrl)}`}</small>}
                       </td>
                       <td className="row-actions">
+                        {c.estado === 'vigente' && (!c.fecha_cobro || (cerrado && Number(c.fecha_cobro.slice(0, 4)) > anio)) && (
+                          <button className="icon-button" title={c.fecha_cobro ? 'Corregir cobranza' : 'Registrar cobranza'} onClick={() => setCobrando(c)}>
+                            <CircleDollarSign size={16} />
+                          </button>
+                        )}
                         {c.estado === 'vigente' && !cerrado && (
                           <>
                             <button className="icon-button" title="Editar" onClick={() => setEditando(c)}>
@@ -228,6 +235,15 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
 
       {editando && (
         <CobroModal contratos={datos.contratos} existente={editando === 'nuevo' ? undefined : editando} anio={anio} onCerrar={() => setEditando(null)} onGuardado={recargar} />
+      )}
+      {cobrando && (
+        <CobranzaModal
+          cobro={cobrando}
+          contrato={nombre(cobrando.contrato_id)}
+          cantidad={Number(cobrando.toneladas) ? enUnidad(cobrando.toneladas, unidadDe(cobrando.contrato_id)) : ''}
+          onCerrar={() => setCobrando(null)}
+          onGuardado={recargar}
+        />
       )}
       {anulando && (
         <AnularModal descripcion={`Cobro del ${fecha(anulando.fecha)} · ${tn(anulando.toneladas)} · ${nombre(anulando.contrato_id)}`} onCerrar={() => setAnulando(null)} onAnular={anular} />

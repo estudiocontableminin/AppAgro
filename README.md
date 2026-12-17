@@ -7,8 +7,8 @@ Gestión agropecuaria para **Sucesión Indivisa** y **Sol Negro**: existencias d
 | Módulo | Empresas | Qué hace |
 |---|---|---|
 | Existencias | Ambas + consolidado | Silos, ingresos/salidas, reclasificación entre vías, transferencias, ajustes. Stock por silo, cultivo, empresa y vía, con consolidado de ambas vías. |
-| Cuentas corrientes | Sol Negro | Debe / Haber / saldo por socio. Saldo = Haber − Debe (positivo: la sociedad le debe al socio). |
-| Arrendamientos | Sucesión | Contratos en qq/año, devengado mensual automático, cobros con precio, importe y retención RG 830, saldo pendiente con arrastre, cierre de ejercicio y comparativo anual. |
+| Cuentas corrientes | Ambas | Debe (facturado) / Haber (cobrado) / saldo por socio y entidad. Saldo = Debe − Haber (positivo: la empresa le debe al socio). |
+| Arrendamientos | Sucesión | Contratos en qq/año, devengado mensual automático, cobros con precio, importe y retención RG 830, liquidado y cobrado por separado, pendiente de liquidar con arrastre, cierre de ejercicio y comparativo anual. |
 | Configuración | — | Vías (renombrables), campañas, cultivos, conceptos de socios, parámetros RG 830, usuarios y auditoría. |
 
 ## Accesos
@@ -24,7 +24,9 @@ El esquema está en `supabase/migrations/` (aplicar en orden). Reglas importante
 
 - El stock no puede quedar negativo en ningún silo/vía.
 - Las operaciones de stock se guardan con `guardar_operacion_stock` (todas sus líneas juntas) y se anulan con `anular_operacion_stock`.
-- No se pueden cargar cobros ni ajustes en un ejercicio cerrado.
+- En un ejercicio cerrado no se cargan ni modifican liquidaciones ni ajustes; sí se registra el cobro posterior de lo ya liquidado.
+- Un contrato con cobros de años anteriores no cambia lo pactado ni la fecha de inicio: se acorta y se carga uno nuevo.
+- Cada silo tiene un solo cultivo y campaña; no se transfiere entre distintos.
 
 ## Desarrollo
 

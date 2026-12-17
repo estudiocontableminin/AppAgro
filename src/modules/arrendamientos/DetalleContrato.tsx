@@ -8,7 +8,7 @@ import { AnularModal, avisar, Cargando, EstadoPill, Modal } from '../../componen
 
 type Props = { resumen: ResumenContrato; anio: number; cerrado: boolean; onCerrar: () => void; onCambio: () => void }
 
-// Detalle mes a mes del ejercicio: devengado, ajustes, cobros y pendiente acumulado.
+// Detalle mes a mes del ejercicio: devengado, ajustes, liquidado (por emisión), cobrado (por fecha de cobro) y pendiente de liquidar.
 export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: Props) {
   const [nuevoAjuste, setNuevoAjuste] = useState(false)
   const [anulando, setAnulando] = useState<Ajuste | null>(null)
@@ -18,7 +18,7 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
   const { datos, recargar } = useDatos(async () => {
     const [d, c, a] = await Promise.all([
       supabase.from('v_devengado_mensual').select('mes, toneladas').eq('contrato_id', resumen.contrato_id).gte('mes', desde).lte('mes', hasta),
-      supabase.from('cobros_arrendamiento').select('*').eq('contrato_id', resumen.contrato_id).eq('estado', 'vigente').gte('fecha', desde).lte('fecha', hasta),
+      supabase.from('cobros_arrendamiento').select('*').eq('contrato_id', resumen.contrato_id).eq('estado', 'vigente').or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha_cobro.gte.${desde},fecha_cobro.lte.${hasta})`),
       supabase.from('ajustes_devengamiento').select('*').eq('contrato_id', resumen.contrato_id).gte('fecha', desde).lte('fecha', hasta).order('fecha'),
     ])
     return {
@@ -39,10 +39,10 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
     const delMes = <T extends { fecha: string }>(xs: T[]) => xs.filter((x) => x.fecha.slice(5, 7) === mm)
     const dev = sumar(datos?.devengado.filter((d) => d.mes.slice(5, 7) === mm) ?? [], (d) => d.toneladas)
     const aj = sumar(delMes(datos?.ajustes.filter((a) => a.estado === 'vigente') ?? []), (a) => a.toneladas)
-    const cobros = delMes(datos?.cobros ?? [])
-    const cob = sumar(cobros, (c) => c.toneladas)
-    acumulado += dev + aj - cob
-    return { nombre, dev, aj, cob, neto: sumar(cobros, (c) => c.importe_neto), acumulado }
+    const liq = sumar(datos?.cobros.filter((c) => c.fecha.startsWith(`${anio}-${mm}`)) ?? [], (c) => c.toneladas)
+    const cobrados = datos?.cobros.filter((c) => c.fecha_cobro?.startsWith(`${anio}-${mm}`)) ?? []
+    acumulado += dev + aj - liq
+    return { nombre, dev, aj, liq, cob: sumar(cobrados, (c) => c.toneladas), neto: sumar(cobrados, (c) => c.importe_neto), acumulado }
   })
 
   const anular = async (motivo: string) => {
@@ -85,26 +85,29 @@ export function DetalleContrato({ resumen, anio, cerrado, onCerrar, onCambio }: 
                       <th>Mes</th>
                       <th className="right">Devengado</th>
                       <th className="right">Ajustes</th>
+                      <th className="right">Liquidado</th>
+                      <th className="right">Pendiente de liquidar</th>
                       <th className="right">Cobrado</th>
                       <th className="right">Neto percibido</th>
-                      <th className="right">Pendiente acumulado</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr className="saldo-anterior">
-                      <td colSpan={5}>Saldo de ejercicios anteriores</td>
+                      <td colSpan={4}>Saldo de ejercicios anteriores</td>
                       <td className="right num">{tn(resumen.saldo_anterior)}</td>
+                      <td colSpan={2} />
                     </tr>
                     {meses.map((m) => (
                       <tr key={m.nombre}>
                         <td>{m.nombre}</td>
                         <td className="right num">{m.dev ? tn(m.dev) : ''}</td>
                         <td className="right num">{m.aj ? tn(m.aj) : ''}</td>
-                        <td className="right num positive">{m.cob ? tn(m.cob) : ''}</td>
-                        <td className="right num">{m.neto ? pesos(m.neto) : ''}</td>
+                        <td className="right num">{m.liq ? tn(m.liq) : ''}</td>
                         <td className="right num">
                           <b>{tn(m.acumulado)}</b>
                         </td>
+                        <td className="right num positive">{m.cob ? tn(m.cob) : ''}</td>
+                        <td className="right num">{m.neto ? pesos(m.neto) : ''}</td>
                       </tr>
                     ))}
                   </tbody>

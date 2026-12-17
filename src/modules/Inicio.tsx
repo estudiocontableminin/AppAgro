@@ -2,7 +2,7 @@ import { Building2, Layers, Scale, Warehouse } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { supabase } from '../lib/supabase'
 import { navegar, useDatos } from '../lib/hooks'
-import type { MovimientoStock, ResumenContrato, SaldoSocio, StockFila } from '../lib/db'
+import { liquidadoT, type MovimientoStock, type ResumenContrato, type SaldoSocio, type StockFila } from '../lib/db'
 import { fecha, kg, pesos, sumar, tn, toneladas } from '../lib/format'
 import { Metric } from '../components/Metric'
 import { PageHeading } from '../components/PageHeading'
@@ -77,7 +77,7 @@ export function Inicio() {
           <Metric key={v.id} icon={<Layers />} label={v.nombre} value={toneladas(sumar(datos.stock.filter((f) => f.via_id === v.id), (f) => f.kg))} detail="Stock asignado" tone={i === 0 ? 'amber' : 'blue'} />
         ))}
         {conSocios.length > 0 && <Metric icon={<Scale />} label="Saldo cuentas de socios" value={pesos(saldoSocios)} detail={textoSaldo(saldoSocios)} tone="blue" />}
-        {empArriendo && <Metric icon={<Building2 />} label={`Arrendamientos ${anio}`} value={tn(pendiente)} detail="Pendiente de cobro" tone="purple" />}
+        {empArriendo && <Metric icon={<Building2 />} label={`Arrendamientos ${anio}`} value={tn(pendiente)} detail="Pendiente de liquidar" tone="purple" />}
       </section>
 
       <section className="two-col">
@@ -173,6 +173,13 @@ export function Inicio() {
                 </div>
                 <div className="activity">
                   <div>
+                    <b>Liquidado</b>
+                    <span>Facturado en el año</span>
+                  </div>
+                  <strong>{tn(sumar(datos.arriendos, liquidadoT))}</strong>
+                </div>
+                <div className="activity">
+                  <div>
                     <b>Cobrado</b>
                     <span>Neto percibido {pesos(sumar(datos.arriendos, (a) => a.cobrado_neto))}</span>
                   </div>
@@ -180,7 +187,14 @@ export function Inicio() {
                 </div>
                 <div className="activity">
                   <div>
-                    <b>Pendiente</b>
+                    <b>Liquidado sin cobrar</b>
+                    <span>{pesos(sumar(datos.arriendos, (a) => a.sin_cobrar_bruto))} facturados</span>
+                  </div>
+                  <strong className="warning">{tn(sumar(datos.arriendos, (a) => a.sin_cobrar_t))}</strong>
+                </div>
+                <div className="activity">
+                  <div>
+                    <b>Pendiente de liquidar</b>
                     <span>Incluye saldos de ejercicios anteriores</span>
                   </div>
                   <strong className="warning">{tn(pendiente)}</strong>

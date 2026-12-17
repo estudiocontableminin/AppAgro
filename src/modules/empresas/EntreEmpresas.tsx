@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeftRight, Ban, FileDown, Link2, Pencil, Plus } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
-import { mensajeError, supabase } from '../../lib/supabase'
+import { mensajeError, supabase, traerTodo } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
 import type { MovimientoEmpresa, TipoMovimientoEmpresa } from '../../lib/db'
 import { fecha, fechaHora, hoy, pesos, sumar } from '../../lib/format'
@@ -29,11 +29,10 @@ export function EntreEmpresas() {
   const [editando, setEditando] = useState<MovimientoEmpresa | 'nuevo' | null>(null)
   const [anulando, setAnulando] = useState<MovimientoEmpresa | null>(null)
 
-  const { datos, error, cargando, recargar } = useDatos(async () => {
-    const { data, error } = await supabase.from('v_movimientos_empresas').select('*').order('fecha').order('created_at')
-    if (error) throw new Error(mensajeError(error))
-    return data as MovimientoEmpresa[]
-  }, [])
+  const { datos, error, cargando, recargar } = useDatos(
+    () => traerTodo<MovimientoEmpresa>(() => supabase.from('v_movimientos_empresas').select('*').order('fecha').order('created_at').order('id')),
+    [],
+  )
 
   if (error) return <ErrorCarga error={error} />
   if (cargando && !datos) return <Cargando />

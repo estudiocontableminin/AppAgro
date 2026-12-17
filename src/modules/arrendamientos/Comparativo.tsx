@@ -1,12 +1,12 @@
 import { FileDown } from 'lucide-react'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
-import type { ResumenAnual } from '../../lib/db'
+import { liquidadoT, type ResumenAnual } from '../../lib/db'
 import { pesos, tn } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { Cargando, Card, ErrorCarga, Vacio } from '../../components/ui'
 
-// Comparación entre ejercicios: totales por año y pendiente acumulado al cierre de cada uno.
+// Comparación entre ejercicios: totales por año y pendiente de liquidar acumulado al cierre de cada uno.
 export function Comparativo({ empresaId }: { empresaId: string }) {
   const { datos, error, cargando } = useDatos(async () => {
     const { data, error } = await supabase.from('v_arrendamientos_por_anio').select('*').eq('empresa_id', empresaId).order('anio')
@@ -20,7 +20,7 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
   let acumulado = 0
   const filas = (datos ?? []).map((a) => {
     const dev = Number(a.devengado) + Number(a.ajustes)
-    acumulado += dev - Number(a.cobrado_t)
+    acumulado += dev - liquidadoT(a)
     return { ...a, dev, pendienteCierre: acumulado }
   })
 
@@ -30,9 +30,10 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
       [
         { titulo: 'Ejercicio', valor: (f: (typeof filas)[number]) => f.anio },
         { titulo: 'Devengado + ajustes (t)', valor: (f) => f.dev },
+        { titulo: 'Liquidado (t)', valor: (f) => liquidadoT(f) },
+        { titulo: 'Pendiente de liquidar al cierre (t)', valor: (f) => f.pendienteCierre },
         { titulo: 'Cobrado (t)', valor: (f) => Number(f.cobrado_t) },
-        { titulo: 'Pendiente al cierre (t)', valor: (f) => f.pendienteCierre },
-        { titulo: 'Bruto ($)', valor: (f) => Number(f.cobrado_bruto) },
+        { titulo: 'Bruto cobrado ($)', valor: (f) => Number(f.cobrado_bruto) },
         { titulo: 'Retenciones ($)', valor: (f) => Number(f.retenciones) },
         { titulo: 'Neto percibido ($)', valor: (f) => Number(f.cobrado_neto) },
       ],
@@ -42,7 +43,7 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
   return (
     <Card
       titulo="Comparativo entre ejercicios"
-      detalle="Incluye el devengado del contrato completo, también de ejercicios futuros."
+      detalle="Incluye el devengado del contrato completo, también de ejercicios futuros. Lo liquidado va por fecha de emisión; lo cobrado, por fecha de cobro."
       className="table-card"
       acciones={
         <button className="outline" onClick={exportar} disabled={!filas.length}>
@@ -60,9 +61,10 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
               <tr>
                 <th>Ejercicio</th>
                 <th className="right">Devengado</th>
+                <th className="right">Liquidado</th>
+                <th className="right">Pendiente de liquidar</th>
                 <th className="right">Cobrado</th>
-                <th className="right">Pendiente al cierre</th>
-                <th className="right">Bruto</th>
+                <th className="right">Bruto cobrado</th>
                 <th className="right">Retenciones</th>
                 <th className="right">Neto percibido</th>
               </tr>
@@ -74,8 +76,9 @@ export function Comparativo({ empresaId }: { empresaId: string }) {
                     <b>{f.anio}</b>
                   </td>
                   <td className="right num">{tn(f.dev)}</td>
-                  <td className="right num">{tn(f.cobrado_t)}</td>
+                  <td className="right num">{tn(liquidadoT(f))}</td>
                   <td className={`right num ${f.pendienteCierre > 0 ? 'warning' : ''}`}>{tn(f.pendienteCierre)}</td>
+                  <td className="right num">{tn(f.cobrado_t)}</td>
                   <td className="right num">{pesos(f.cobrado_bruto)}</td>
                   <td className="right num">{pesos(f.retenciones)}</td>
                   <td className="right num">

@@ -1,4 +1,4 @@
-import type { StockFila } from '../../lib/db'
+import type { Campania, Cultivo, Silo, StockFila } from '../../lib/db'
 import { aNumero } from '../../lib/format'
 
 export const TIPOS_SILO: Record<string, string> = {
@@ -26,6 +26,10 @@ export const MOTIVOS: Record<string, string> = {
   ajuste: 'Ajuste',
   otro: 'Otro',
 }
+
+// El mismo nombre de silo se repite por cultivo y campaña, como en la planilla: se muestra completo.
+export const etiquetaSilo = (s: Silo, cultivos: Cultivo[], campanias: Campania[]) =>
+  [s.nombre, cultivos.find((c) => c.id === s.cultivo_id)?.nombre, campanias.find((c) => c.id === s.campania_id)?.nombre].filter(Boolean).join(' · ')
 
 export type Grupo = { clave: string; etiqueta: string; extra: string[]; porVia: Record<number, number>; total: number }
 

@@ -3,8 +3,8 @@ import { Ban, Droplets, FileDown, Pencil, Plus, Scale, SlidersHorizontal, Wheat 
 import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
-import type { Ajuste, PeriodoContrato } from '../../lib/db'
-import { enUnidad, fecha, hoy, pesos, sumar, tnYqq } from '../../lib/format'
+import { liquidadoT, type Ajuste, type PeriodoContrato } from '../../lib/db'
+import { enUnidad, fecha, hoy, pesos, sumar, tn, tnYqq } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { Metric } from '../../components/Metric'
 import { AnularModal, avisar, Cargando, Card, ErrorCarga, EstadoPill, Vacio } from '../../components/ui'
@@ -12,7 +12,7 @@ import { cargarContratos, type ContratoConNombre } from './Cobros'
 import { AjusteModal, MOTIVOS_AJUSTE } from './AjusteModal'
 
 // Vista equivalente a la planilla del cliente: por cada año de contrato, lo pactado, los ajustes
-// (menos por mala campaña o adicional acordado), lo cobrado por vía y lo pendiente, valorizable a un precio de referencia.
+// (menos por mala campaña o adicional acordado), lo liquidado por vía, lo cobrado y lo pendiente de liquidar, valorizable a un precio de referencia.
 export function PorPeriodo({ empresaId }: { empresaId: string }) {
   const { vias } = useApp()
   const [precioRef, setPrecioRef] = useState('')
@@ -43,7 +43,8 @@ export function PorPeriodo({ empresaId }: { empresaId: string }) {
 
   const precio = Number(precioRef || datos.ultimoPrecio || 0)
   const iniciados = datos.periodos.filter((p) => p.desde <= hoy())
-  const pendiente = (p: PeriodoContrato) => Number(p.a_cobrar_t) - Number(p.cobrado_t)
+  const pendiente = (p: PeriodoContrato) => Number(p.a_cobrar_t) - liquidadoT(p)
+  const liquidadoVia = (p: PeriodoContrato, via: number) => (via === 1 ? (p.liquidado_via1_t ?? p.cobrado_via1_t) : (p.liquidado_via2_t ?? p.cobrado_via2_t))
   const pendienteTotal = sumar(iniciados, pendiente)
   const nombre = (id: string) => datos.contratos.find((c) => c.id === id)?.nombre ?? ''
 
@@ -69,13 +70,16 @@ export function PorPeriodo({ empresaId }: { empresaId: string }) {
         { titulo: 'Pactado (t)', valor: (p) => Number(p.pactado_t) },
         { titulo: 'Ajustes (t)', valor: (p) => Number(p.ajustes_t) },
         { titulo: 'A cobrar (t)', valor: (p) => Number(p.a_cobrar_t) },
-        ...vias.map((v) => ({ titulo: `Cobrado ${v.nombre} (t)`, valor: (p: PeriodoContrato) => Number(v.id === 1 ? p.cobrado_via1_t : p.cobrado_via2_t) })),
-        { titulo: 'Cobrado total (t)', valor: (p) => Number(p.cobrado_t) },
-        { titulo: 'Pendiente (t)', valor: (p) => pendiente(p) },
+        ...vias.map((v) => ({ titulo: `Liquidado ${v.nombre} (t)`, valor: (p: PeriodoContrato) => Number(liquidadoVia(p, v.id)) })),
+        { titulo: 'Liquidado total (t)', valor: (p) => liquidadoT(p) },
+        { titulo: 'Pendiente de liquidar (t)', valor: (p) => pendiente(p) },
+        { titulo: 'Cobrado (t)', valor: (p) => Number(p.cobrado_t) },
+        { titulo: 'Liquidado sin cobrar (t)', valor: (p) => Number(p.sin_cobrar_t ?? 0) },
         { titulo: 'Facturado arrendamiento ($)', valor: (p) => Number(p.facturado) },
         { titulo: 'Riego y otros ($)', valor: (p) => Number(p.riego_facturado) },
         { titulo: 'Retenciones ($)', valor: (p) => Number(p.retenciones) },
         { titulo: 'Neto arrendamiento ($)', valor: (p) => Number(p.neto) },
+        { titulo: 'Neto cobrado ($)', valor: (p) => Number(p.neto_cobrado ?? p.neto) },
         { titulo: 'Facturado sin cobrar ($)', valor: (p) => Number(p.facturado_sin_cobrar) },
       ],
       datos.periodos,
@@ -86,10 +90,10 @@ export function PorPeriodo({ empresaId }: { empresaId: string }) {
   return (
     <>
       <section className="metrics">
-        <Metric icon={<Wheat />} label="Pendiente de años iniciados" value={tnYqq(pendienteTotal)} detail="A cobrar (pactado ± ajustes) − cobrado" tone="amber" />
+        <Metric icon={<Wheat />} label="Pendiente de liquidar" value={tnYqq(pendienteTotal)} detail="Años iniciados: pactado ± ajustes − liquidado" tone="amber" />
         <Metric icon={<Scale />} label="Pendiente valorizado" value={pesos(pendienteTotal * precio)} detail={precio ? `A ${pesos(precio)} por t` : 'Ingresá un precio de referencia'} tone="purple" />
         <Metric icon={<Droplets />} label="Riego y otros conceptos" value={pesos(sumar(datos.periodos, (p) => p.riego_facturado))} detail="Facturado en pesos" tone="blue" />
-        <Metric icon={<Wheat />} label="Facturado sin cobrar" value={pesos(sumar(datos.periodos, (p) => p.facturado_sin_cobrar))} detail="Cobros sin fecha de cobro" tone="green" />
+        <Metric icon={<Wheat />} label="Facturado sin cobrar" value={pesos(sumar(datos.periodos, (p) => p.facturado_sin_cobrar))} detail={`${tn(sumar(datos.periodos, (p) => p.sin_cobrar_t))} liquidadas sin fecha de cobro`} tone="green" />
       </section>
 
       <div className="filters">
@@ -139,13 +143,14 @@ export function PorPeriodo({ empresaId }: { empresaId: string }) {
                       <th className="right">A cobrar</th>
                       {vias.map((v) => (
                         <th key={v.id} className="right">
-                          Cobrado {v.nombre}
+                          Liquidado {v.nombre}
                         </th>
                       ))}
-                      <th className="right">Pendiente</th>
+                      <th className="right">Pendiente de liquidar</th>
+                      <th className="right">Cobrado</th>
                       <th className="right">Facturado</th>
                       {contrato.servicio_riego && <th className="right">Riego</th>}
-                      <th className="right">Neto</th>
+                      <th className="right">Neto cobrado</th>
                       <th />
                     </tr>
                   </thead>
@@ -169,19 +174,23 @@ export function PorPeriodo({ empresaId }: { empresaId: string }) {
                           <td className="right num">{enUnidad(p.a_cobrar_t, u)}</td>
                           {vias.map((v) => (
                             <td key={v.id} className="right num">
-                              {enUnidad(v.id === 1 ? p.cobrado_via1_t : p.cobrado_via2_t, u)}
+                              {enUnidad(liquidadoVia(p, v.id), u)}
                             </td>
                           ))}
                           <td className={`right num ${!futuro && pend > 0 ? 'warning' : ''}`}>
                             <b>{pend < 0 ? `${enUnidad(-pend, u)} de más` : enUnidad(pend, u)}</b>
                             {!futuro && pend > 0 && precio > 0 && <small className="muted block">{pesos(pend * precio)}</small>}
                           </td>
+                          <td className="right num positive">
+                            {enUnidad(p.cobrado_t, u)}
+                            {Number(p.sin_cobrar_t) > 0 && <small className="warning block">Sin cobrar {enUnidad(p.sin_cobrar_t, u)}</small>}
+                          </td>
                           <td className="right num">
                             {pesos(p.facturado)}
                             {Number(p.facturado_sin_cobrar) > 0 && <small className="muted block">Sin cobrar {pesos(p.facturado_sin_cobrar)}</small>}
                           </td>
                           {contrato.servicio_riego && <td className="right num">{pesos(p.riego_facturado)}</td>}
-                          <td className="right num">{pesos(p.neto)}</td>
+                          <td className="right num">{pesos(p.neto_cobrado ?? p.neto)}</td>
                           <td className="row-actions">
                             <button className="icon-button" title="Ajustar este año" onClick={() => setAjustando({ contrato, periodo: p.desde })}>
                               <Plus size={16} />

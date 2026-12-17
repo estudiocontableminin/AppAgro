@@ -5,7 +5,7 @@ import { useDatos } from '../../lib/hooks'
 import type { Campo, Empresa, Lote, MovimientoStock, Silo, StockFila, TipoOperacion } from '../../lib/db'
 import { aNumero, hoy, kg, toneladas } from '../../lib/format'
 import { avisar, Modal } from '../../components/ui'
-import { MOTIVOS, TIPOS_OPERACION } from './stock'
+import { etiquetaSilo, MOTIVOS, TIPOS_OPERACION } from './stock'
 
 const MOTIVOS_POR_TIPO: Record<TipoOperacion, string[]> = {
   ingreso: ['cosecha', 'compra', 'otro'],
@@ -54,7 +54,7 @@ function desdeLineas(lineas: MovimientoStock[]) {
 }
 
 export function OperacionModal({ empresa, existente, onCerrar, onGuardado }: Props) {
-  const { vias, nombreVia } = useApp()
+  const { vias, nombreVia, cultivos, campanias } = useApp()
   const inicial = existente?.length
     ? desdeLineas(existente)
     : { tipo: 'ingreso' as TipoOperacion, fecha: hoy(), motivo: 'cosecha', concepto: '', comprobante: '', observaciones: '', silo: '', siloDestino: '', via: 1, cantidades: {} as Record<number, string>, cantidad: '', signo: 1, lote: '', contraparte: '', transportista: '', localidad: '' }
@@ -147,19 +147,21 @@ export function OperacionModal({ empresa, existente, onCerrar, onGuardado }: Pro
 
   const cambiarTipo = (tipo: TipoOperacion) => set({ tipo, motivo: MOTIVOS_POR_TIPO[tipo][0] })
   const ayudaDisponible = (siloId: string, viaId: number) => (siloId ? `Disponible: ${toneladas(disponible(siloId, viaId))}` : '')
-  const selectorSilo = (valor: string, onCambio: (v: string) => void, etiqueta: string, excluir?: string) => (
+  // Solo se transfiere entre silos del mismo cultivo y campaña.
+  const origen = silos.find((s) => s.id === f.silo)
+  const destinos = silos.filter((s) => s.id !== f.silo && s.cultivo_id === origen?.cultivo_id && s.campania_id === origen?.campania_id)
+  const selectorSilo = (valor: string, onCambio: (v: string) => void, etiqueta: string, opciones: Silo[], ayuda = '') => (
     <label>
       {etiqueta} *
       <select required value={valor} onChange={(e) => onCambio(e.target.value)}>
         <option value="">Seleccionar…</option>
-        {silos
-          .filter((s) => s.id !== excluir)
-          .map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.nombre}
-            </option>
-          ))}
+        {opciones.map((s) => (
+          <option key={s.id} value={s.id}>
+            {etiquetaSilo(s, cultivos, campanias)}
+          </option>
+        ))}
       </select>
+      {ayuda && <small className="field-help">{ayuda}</small>}
     </label>
   )
 
@@ -193,8 +195,8 @@ export function OperacionModal({ empresa, existente, onCerrar, onGuardado }: Pro
             </select>
           </label>
         )}
-        {selectorSilo(f.silo, (v) => set({ silo: v }), f.tipo === 'transferencia' ? 'Silo de origen' : 'Silo')}
-        {f.tipo === 'transferencia' && selectorSilo(f.siloDestino, (v) => set({ siloDestino: v }), 'Silo de destino', f.silo)}
+        {selectorSilo(f.silo, (v) => set({ silo: v, siloDestino: '' }), f.tipo === 'transferencia' ? 'Silo de origen' : 'Silo', silos)}
+        {f.tipo === 'transferencia' && selectorSilo(f.siloDestino, (v) => set({ siloDestino: v }), 'Silo de destino', destinos, 'Del mismo cultivo y campaña que el de origen.')}
       </div>
 
       {(f.tipo === 'ingreso' || f.tipo === 'salida') && (

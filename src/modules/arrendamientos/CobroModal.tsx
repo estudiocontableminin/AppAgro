@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { mensajeError, supabase } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
-import type { Cobro, ConceptoCobro, ParametroRetencion, PeriodoContrato } from '../../lib/db'
+import { liquidadoT, type Cobro, type ConceptoCobro, type ParametroRetencion, type PeriodoContrato } from '../../lib/db'
 import { enUnidad, fecha as fmtFecha, hoy, pesos } from '../../lib/format'
 import { avisar, Modal } from '../../components/ui'
 import type { ContratoConNombre } from './Cobros'
@@ -17,12 +17,13 @@ export const CONCEPTOS: Record<ConceptoCobro, string> = { arrendamiento: 'Arrend
 export type AcumuladoMes = { bruto: number; retenido: number; pagos: number }
 const SIN_ACUMULADO: AcumuladoMes = { bruto: 0, retenido: 0, pagos: 0 }
 
-// Retención sugerida RG 830. El mínimo no sujeto es mensual: se suman los pagos del mismo
-// arrendatario en el mes y la alícuota se aplica sobre el excedente, descontando lo ya retenido.
+// Retención sugerida RG 830 (Anexo VIII, código 32). Se suman los pagos del mismo arrendatario en el
+// mes (art. 26) y la alícuota se aplica sobre el excedente, descontando lo ya retenido. Si se pagan
+// varios meses de arrendamiento juntos, se resta un mínimo por cada mes (arts. 16 y 25, último párrafo).
 // Es una sugerencia; el importe final se corrige con el del certificado de retención.
-export function calcularRetencion(bruto: number, alicuota: number, param: ParametroRetencion | undefined, acumulado: AcumuladoMes = SIN_ACUMULADO) {
+export function calcularRetencion(bruto: number, alicuota: number, param: ParametroRetencion | undefined, acumulado: AcumuladoMes = SIN_ACUMULADO, meses = 1) {
   if (!param || !(alicuota > 0)) return 0
-  const excedente = Math.max(0, acumulado.bruto + bruto - Number(param.minimo_no_sujeto))
+  const excedente = Math.max(0, acumulado.bruto + bruto - Number(param.minimo_no_sujeto) * Math.max(1, meses))
   return redondear(Math.max(0, excedente * (alicuota / 100) - acumulado.retenido))
 }
 
@@ -52,6 +53,8 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
     importe_recibido: existente?.importe_recibido != null ? String(existente.importe_recibido) : '',
     comprobante: existente?.comprobante ?? '',
     observaciones: existente?.observaciones ?? '',
+    // Solo para el cálculo sugerido: no se guarda.
+    meses: '1',
   })
   // Si el usuario edita a mano el bruto o la retención, dejamos de recalcularlos.
   const [brutoManual, setBrutoManual] = useState(Boolean(existente))
@@ -104,7 +107,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
     if (!bm && r.concepto === 'arrendamiento') r.importe_bruto = c.cantidad && c.precio ? String(redondear(Number(c.cantidad) * Number(c.precio))) : ''
     const param = vigente(r.fecha_cobro || r.fecha)
     if (!am) r.alicuota_retencion = param ? String(param.alicuota) : '0'
-    if (!rm) r.retencion_ganancias = String(calcularRetencion(Number(r.importe_bruto || 0), Number(r.alicuota_retencion || 0), param, acumuladoPara(r)))
+    if (!rm) r.retencion_ganancias = String(calcularRetencion(Number(r.importe_bruto || 0), Number(r.alicuota_retencion || 0), param, acumuladoPara(r), r.concepto === 'arrendamiento' ? Number(r.meses) : 1))
     return r
   }
   const set = (cambios: Partial<typeof f>) => setF((x) => recalcular({ ...x, ...cambios }))
@@ -117,7 +120,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
 
   // Año de contrato sugerido: el más antiguo ya iniciado que todavía tiene pendiente.
   const periodos = datos?.periodos ?? []
-  const sugerido = periodos.find((p) => p.desde <= hoy() && Number(p.a_cobrar_t) - Number(p.cobrado_t) > 0)?.desde ?? periodos[0]?.desde ?? ''
+  const sugerido = periodos.find((p) => p.desde <= hoy() && Number(p.a_cobrar_t) - liquidadoT(p) > 0)?.desde ?? periodos[0]?.desde ?? ''
   const periodo = f.periodo_desde || sugerido
 
   const neto = Number(f.importe_bruto || 0) - Number(f.retencion_ganancias || 0)
@@ -127,11 +130,15 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
 
   const guardar = async () => {
     if (esGrano && !(Number(f.cantidad) > 0)) {
-      avisar(`Ingresá los ${nombreUnidad} cobrados.`, 'error')
+      avisar(`Ingresá las cantidades en ${nombreUnidad}.`, 'error')
       return false
     }
     if (!periodo) {
-      avisar('Elegí el año de contrato al que se imputa el cobro.', 'error')
+      avisar('Elegí el año de contrato al que se imputa.', 'error')
+      return false
+    }
+    if (f.importe_recibido !== '' && !f.fecha_cobro) {
+      avisar('Cargaste una transferencia recibida: completá también la fecha de cobro.', 'error')
       return false
     }
     if (neto < 0) {
@@ -167,7 +174,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
   }
 
   return (
-    <Modal titulo={existente ? 'Editar cobro' : 'Registrar cobro de arrendamiento'} onCerrar={onCerrar} onGuardar={guardar} ancho="ancho">
+    <Modal titulo={existente ? 'Editar cobro' : 'Registrar liquidación o cobro de arrendamiento'} onCerrar={onCerrar} onGuardar={guardar} ancho="ancho">
       <div className="form-grid">
         <label className="span-2">
           Contrato *
@@ -199,7 +206,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
           <select required value={periodo} onChange={(e) => set({ periodo_desde: e.target.value })} disabled={!f.contrato_id}>
             {periodos.map((p) => (
               <option key={p.desde} value={p.desde}>
-                {p.periodo} · pendiente {enUnidad(Number(p.a_cobrar_t) - Number(p.cobrado_t), unidad)}
+                {p.periodo} · pendiente {enUnidad(Number(p.a_cobrar_t) - liquidadoT(p), unidad)}
               </option>
             ))}
           </select>
@@ -207,12 +214,12 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
         <label>
           Fecha de emisión *
           <input type="date" required value={f.fecha} onChange={(e) => set({ fecha: e.target.value })} />
-          <small className="field-help">Define el ejercicio del cobro.</small>
+          <small className="field-help">Define el ejercicio en que figura como liquidado.</small>
         </label>
         <label>
           Fecha de cobro
           <input type="date" value={f.fecha_cobro} onChange={(e) => set({ fecha_cobro: e.target.value })} />
-          <small className="field-help">Vacía = facturado pendiente de cobro.</small>
+          <small className="field-help">Vacía = liquidado, todavía sin cobrar.</small>
         </label>
         <label>
           Vía *
@@ -293,6 +300,13 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
               }}
             />
           </label>
+          {esGrano && (
+            <label>
+              Meses de arrendamiento que se pagan
+              <input type="number" min="1" max="60" step="1" value={f.meses} onChange={(e) => set({ meses: e.target.value })} />
+              <small className="field-help">Se resta un mínimo no sujeto por cada mes. Si se paga el año entero: 12.</small>
+            </label>
+          )}
         </div>
         <p className="hint">
           {param
@@ -300,8 +314,8 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
             : 'No hay parámetros de retención cargados (Configuración → Retenciones RG 830). Ingresá la retención manualmente.'}{' '}
           {param && acumulado.pagos > 0 && (
             <>
-              Ya hay {acumulado.pagos} {acumulado.pagos === 1 ? 'pago' : 'pagos'} de este arrendatario en el mes por {pesos(acumulado.bruto)} (retenido {pesos(acumulado.retenido)}): el mínimo se
-              computa una sola vez en el mes.{' '}
+              Ya hay {acumulado.pagos} {acumulado.pagos === 1 ? 'pago' : 'pagos'} de este arrendatario en el mes por {pesos(acumulado.bruto)} (retenido {pesos(acumulado.retenido)}): no se
+              vuelve a restar el mínimo de los mismos meses.{' '}
             </>
           )}
           Si no hubo retención (por ejemplo, un cobro sin factura), poné la alícuota en cero.

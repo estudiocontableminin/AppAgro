@@ -11,7 +11,7 @@ export function Silos() {
     <CatalogoCrud<Silo>
       tabla="silos"
       titulo="Silos y ubicaciones"
-      detalle={empresa ? `Lugares de almacenaje de ${empresa.nombre}` : 'Vista consolidada (solo lectura): elegí una empresa para cargar silos'}
+      detalle={empresa ? `Lugares de almacenaje de ${empresa.nombre}. Un silo por cultivo y campaña: el nombre se puede repetir (ej.: Silo bolsa 1 de trigo y de soja).` : 'Vista consolidada (solo lectura): elegí una empresa para cargar silos'}
       singular="Silo"
       soloLectura={!empresa}
       filtro={empresa ? { empresa_id: empresa.id } : undefined}

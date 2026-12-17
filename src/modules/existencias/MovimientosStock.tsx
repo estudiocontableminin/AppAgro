@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Ban, FileDown, Pencil } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
-import { mensajeError, supabase } from '../../lib/supabase'
+import { mensajeError, supabase, traerTodo } from '../../lib/supabase'
 import { useDatos } from '../../lib/hooks'
 import type { MovimientoStock, Silo } from '../../lib/db'
 import { fecha, fechaHora, kg } from '../../lib/format'
 import { exportarCsv } from '../../lib/csv'
 import { AnularModal, avisar, Cargando, Card, ErrorCarga, EstadoPill, Vacio } from '../../components/ui'
-import { MOTIVOS, TIPOS_OPERACION } from './stock'
+import { etiquetaSilo, MOTIVOS, TIPOS_OPERACION } from './stock'
 import { OperacionModal } from './OperacionModal'
 
 export function MovimientosStock() {
-  const { empresa, empresas, vias } = useApp()
+  const { empresa, empresas, vias, cultivos, campanias } = useApp()
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [tipo, setTipo] = useState('')
@@ -22,15 +22,14 @@ export function MovimientosStock() {
   const [anulando, setAnulando] = useState<MovimientoStock | null>(null)
 
   const { datos, error, cargando, recargar } = useDatos(async () => {
-    let q = supabase.from('v_movimientos_stock').select('*')
-    let qs = supabase.from('silos').select('*').order('nombre')
-    if (empresa) {
-      q = q.eq('empresa_id', empresa.id)
-      qs = qs.eq('empresa_id', empresa.id)
+    const movimientos = () => {
+      const q = supabase.from('v_movimientos_stock').select('*')
+      return (empresa ? q.eq('empresa_id', empresa.id) : q).order('fecha').order('created_at').order('id')
     }
-    const [m, s] = await Promise.all([q.order('fecha').order('created_at'), qs])
-    if (m.error) throw new Error(mensajeError(m.error))
-    return { movimientos: m.data as MovimientoStock[], silos: (s.data as Silo[]) ?? [] }
+    let qs = supabase.from('silos').select('*').order('nombre')
+    if (empresa) qs = qs.eq('empresa_id', empresa.id)
+    const [m, s] = await Promise.all([traerTodo<MovimientoStock>(movimientos), qs])
+    return { movimientos: m, silos: (s.data as Silo[]) ?? [] }
   }, [empresa?.id])
 
   // Saldo acumulado cuando se filtra un silo (sobre todos sus movimientos vigentes, en orden).
@@ -114,7 +113,7 @@ export function MovimientosStock() {
           <option value="">Todos los silos</option>
           {datos?.silos.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.nombre}
+              {etiquetaSilo(s, cultivos, campanias)}
             </option>
           ))}
         </select>

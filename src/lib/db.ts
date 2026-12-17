@@ -203,12 +203,17 @@ export type PeriodoContrato = {
   pactado_t: number
   ajustes_t: number
   a_cobrar_t: number
+  liquidado_via1_t: number
+  liquidado_via2_t: number
+  liquidado_t: number
   cobrado_via1_t: number
   cobrado_via2_t: number
   cobrado_t: number
+  sin_cobrar_t: number
   facturado: number
   retenciones: number
   neto: number
+  neto_cobrado: number
   recibido: number
   facturado_sin_cobrar: number
   riego_facturado: number
@@ -237,6 +242,7 @@ export type MovimientoEmpresa = {
 export type ParametroRetencion = { id: string; vigencia_desde: string; alicuota: number; minimo_no_sujeto: number; observaciones: string | null }
 export type Ejercicio = { id: string; empresa_id: string; anio: number; estado: 'abierto' | 'cerrado'; updated_at: string }
 
+// Liquidado = facturado, por fecha de emisión: descuenta del pendiente. Cobrado = solo con fecha de cobro.
 export type ResumenContrato = {
   contrato_id: string
   arrendatario: string
@@ -251,10 +257,14 @@ export type ResumenContrato = {
   devengado_ejercicio: number
   devengado_a_la_fecha: number
   ajustes: number
+  liquidado_t: number
+  liquidado_bruto: number
   cobrado_t: number
   cobrado_bruto: number
   retenciones: number
   cobrado_neto: number
+  sin_cobrar_t: number
+  sin_cobrar_bruto: number
   pendiente: number
 }
 
@@ -263,11 +273,16 @@ export type ResumenAnual = {
   anio: number
   devengado: number
   ajustes: number
+  liquidado_t: number
+  liquidado_bruto: number
   cobrado_t: number
   cobrado_bruto: number
   retenciones: number
   cobrado_neto: number
 }
+
+// Mientras la base no tenga la migración 20261217000000 no existe liquidado_t, y cobrado_t es lo liquidado.
+export const liquidadoT = (f: { liquidado_t?: number; cobrado_t: number }) => Number(f.liquidado_t ?? f.cobrado_t)
 
 export type Auditoria = {
   id: number

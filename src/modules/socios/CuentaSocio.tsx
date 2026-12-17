@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Ban, FileDown, Pencil, Plus } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
-import { mensajeError, supabase } from '../../lib/supabase'
+import { mensajeError, supabase, traerTodo } from '../../lib/supabase'
 import { navegar, useDatos } from '../../lib/hooks'
 import type { MovimientoSocio, Socio, TipoMovimientoSocio } from '../../lib/db'
 import { fecha, fechaHora, MESES, pesos, sumar } from '../../lib/format'
@@ -41,12 +41,11 @@ export function CuentaSocio({ socioId }: { socioId: string }) {
   const { datos, error, cargando, recargar } = useDatos(async () => {
     const [s, m, t] = await Promise.all([
       supabase.from('socios').select('*').eq('id', socioId).single(),
-      supabase.from('v_cuenta_socios').select('*').eq('socio_id', socioId).eq('empresa_id', empresaId).order('fecha').order('created_at').order('id'),
+      traerTodo<MovimientoSocio>(() => supabase.from('v_cuenta_socios').select('*').eq('socio_id', socioId).eq('empresa_id', empresaId).order('fecha').order('created_at').order('id')),
       supabase.from('tipos_movimiento_socio').select('*').order('orden'),
     ])
     if (s.error) throw new Error(mensajeError(s.error))
-    if (m.error) throw new Error(mensajeError(m.error))
-    return { socio: s.data as Socio, movimientos: m.data as MovimientoSocio[], tipos: (t.data as TipoMovimientoSocio[]) ?? [] }
+    return { socio: s.data as Socio, movimientos: m, tipos: (t.data as TipoMovimientoSocio[]) ?? [] }
   }, [socioId, empresaId])
 
   if (error) return <ErrorCarga error={error} />
