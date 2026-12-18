@@ -37,4 +37,6 @@ El esquema está en `supabase/migrations/` (aplicar en orden). Reglas importante
 
 `npm run build` y luego `npx wrangler deploy` (configuración en `wrangler.toml`). Las variables `VITE_SUPABASE_*` deben estar definidas al momento del build.
 
+En Supabase → Authentication → URL Configuration, el **Site URL** tiene que ser la dirección publicada (https://torres-pasquini.sistemas-estudiominin.workers.dev) y en **Redirect URLs** tienen que estar esa dirección y `http://localhost:5173`. Si no, los mails de alta y de recuperar contraseña llevan a `localhost:3000`.
+
 Nunca publiques una clave `service_role` / secreta en el frontend.
