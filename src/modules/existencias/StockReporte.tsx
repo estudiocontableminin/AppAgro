@@ -34,8 +34,18 @@ export function StockReporte() {
   const porSilo = agrupar(filas, (f) => f.silo_id, (f) => `${f.empresa} ${f.silo}`, (f) => [f.empresa, f.silo, TIPOS_SILO[f.tipo], f.cultivo, f.campania]).filter(
     (g) => conCero || g.total !== 0 || Object.values(g.porVia).some((v) => v !== 0),
   )
+  // Un solo cuadro, como en la planilla: cada empresa con su stock por cultivo y campaña, y el subtotal de la empresa.
   const porEmpresa = agrupar(filas, (f) => f.empresa_id, (f) => f.empresa)
-  const porCultivo = agrupar(filas, (f) => `${f.cultivo_id}|${f.campania_id}`, (f) => `${f.cultivo} ${f.campania}`, (f) => [f.cultivo, f.campania]).filter((g) => g.total !== 0)
+    .map((e) => ({
+      ...e,
+      cultivos: agrupar(
+        filas.filter((f) => f.empresa_id === e.clave),
+        (f) => `${f.cultivo_id}|${f.campania_id}`,
+        (f) => `${f.cultivo} ${f.campania}`,
+        (f) => [f.cultivo, f.campania],
+      ).filter((g) => g.total !== 0 || Object.values(g.porVia).some((v) => v !== 0)),
+    }))
+    .filter((e) => e.cultivos.length > 0)
   const total = filas.reduce((t, f) => t + Number(f.kg), 0)
 
   const exportar = () =>
@@ -113,10 +123,7 @@ export function StockReporte() {
         </Card>
       ) : (
         <>
-          <div className="two-col">
-            {!empresa && <TablaGrupo titulo="Stock por empresa" columna="Empresa" grupos={porEmpresa} vias={viasVisibles} />}
-            <TablaGrupo titulo="Stock por cultivo y campaña" columna="Cultivo · Campaña" grupos={porCultivo} vias={viasVisibles} etiqueta={(g) => `${g.extra[0]} · ${g.extra[1]}`} />
-          </div>
+          <TablaStock empresas={porEmpresa} vias={viasVisibles} conEmpresa={!empresa} />
 
           <Card titulo="Detalle por silo" detalle="Stock actual discriminado por vía" className="table-card mt">
             {porSilo.length === 0 ? (
@@ -180,17 +187,35 @@ export function StockReporte() {
   )
 }
 
-function TablaGrupo({ titulo, columna, grupos, vias, etiqueta = (g) => g.etiqueta }: { titulo: string; columna: string; grupos: Grupo[]; vias: { id: number; nombre: string }[]; etiqueta?: (g: Grupo) => string }) {
+type EmpresaStock = Grupo & { cultivos: Grupo[] }
+
+function TablaStock({ empresas, vias, conEmpresa }: { empresas: EmpresaStock[]; vias: { id: number; nombre: string }[]; conEmpresa: boolean }) {
+  const celdas = (g: { porVia: Record<number, number>; total: number }) => (
+    <>
+      {vias.map((v) => (
+        <td key={v.id} className="right num">
+          {toneladas(g.porVia[v.id] ?? 0)}
+        </td>
+      ))}
+      <td className="right num">
+        <b>{toneladas(g.total)}</b>
+      </td>
+    </>
+  )
+  const general = {
+    porVia: Object.fromEntries(vias.map((v) => [v.id, empresas.reduce((t, e) => t + (e.porVia[v.id] ?? 0), 0)])),
+    total: empresas.reduce((t, e) => t + e.total, 0),
+  }
   return (
-    <Card titulo={titulo} className="table-card">
-      {grupos.length === 0 ? (
+    <Card titulo={conEmpresa ? 'Stock por empresa, cultivo y campaña' : 'Stock por cultivo y campaña'} className="table-card">
+      {empresas.length === 0 ? (
         <Vacio titulo="Sin stock" />
       ) : (
         <div className="table-wrap">
           <table className="compact">
             <thead>
               <tr>
-                <th>{columna}</th>
+                <th>{conEmpresa ? 'Empresa / Cultivo · Campaña' : 'Cultivo · Campaña'}</th>
                 {vias.map((v) => (
                   <th key={v.id} className="right">
                     {v.nombre}
@@ -199,33 +224,36 @@ function TablaGrupo({ titulo, columna, grupos, vias, etiqueta = (g) => g.etiquet
                 <th className="right">Total</th>
               </tr>
             </thead>
-            <tbody>
-              {grupos.map((g) => (
-                <tr key={g.clave}>
-                  <td>
-                    <b>{etiqueta(g)}</b>
-                  </td>
-                  {vias.map((v) => (
-                    <td key={v.id} className="right num">
-                      {toneladas(g.porVia[v.id] ?? 0)}
+            {empresas.map((e) => (
+              <tbody key={e.clave}>
+                {conEmpresa && (
+                  <tr className="fila-grupo">
+                    <td colSpan={vias.length + 2}>{e.etiqueta}</td>
+                  </tr>
+                )}
+                {e.cultivos.map((g) => (
+                  <tr key={g.clave}>
+                    <td className={conEmpresa ? 'sangria' : undefined}>
+                      <b>
+                        {g.extra[0]} · {g.extra[1]}
+                      </b>
                     </td>
-                  ))}
-                  <td className="right num">
-                    <b>{toneladas(g.total)}</b>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            {grupos.length > 1 && (
+                    {celdas(g)}
+                  </tr>
+                ))}
+                {conEmpresa && (
+                  <tr className="fila-subtotal">
+                    <td>Total {e.etiqueta}</td>
+                    {celdas(e)}
+                  </tr>
+                )}
+              </tbody>
+            ))}
+            {(conEmpresa ? empresas.length > 1 : empresas[0].cultivos.length > 1) && (
               <tfoot>
                 <tr>
-                  <td>Total</td>
-                  {vias.map((v) => (
-                    <td key={v.id} className="right num">
-                      {toneladas(grupos.reduce((t, g) => t + (g.porVia[v.id] ?? 0), 0))}
-                    </td>
-                  ))}
-                  <td className="right num">{toneladas(grupos.reduce((t, g) => t + g.total, 0))}</td>
+                  <td>{conEmpresa ? 'Total general' : 'Total'}</td>
+                  {celdas(general)}
                 </tr>
               </tfoot>
             )}

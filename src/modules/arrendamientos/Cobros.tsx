@@ -55,7 +55,7 @@ export function Cobros({ empresaId, anio, cerrado }: { empresaId: string; anio: 
   if (!datos) return null
 
   const nombre = (id: string) => datos.contratos.find((c) => c.id === id)?.nombre ?? ''
-  const unidadDe = (id: string) => datos.contratos.find((c) => c.id === id)?.unidad ?? 't'
+  const unidadDe = (_id: string): string => 't'
   const filas = datos.cobros.filter(
     (c) => (anulados || c.estado === 'vigente') && (!contrato || c.contrato_id === contrato) && (!via || c.via_id === Number(via)) && (!soloPendientes || !c.fecha_cobro),
   )

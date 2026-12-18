@@ -23,7 +23,7 @@ type Props = {
 // Ajusta lo que corresponde cobrar en un año de contrato: menos por mala campaña, o más por un
 // arreglo por fuera del contrato. No toca lo pactado: queda registrado aparte, con motivo.
 export function AjusteModal({ contratoId, unidad, periodos, periodoDesde, existente, onCerrar, onGuardado }: Props) {
-  const factor = unidad === 'qq' ? 10 : 1
+  const factor = 1
   const [f, setF] = useState({
     periodo_desde: existente?.periodo_desde ?? periodoDesde ?? periodos[0]?.desde ?? '',
     motivo: existente?.motivo ?? ('mala_campania' as MotivoAjuste),

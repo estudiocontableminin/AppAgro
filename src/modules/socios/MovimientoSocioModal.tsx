@@ -29,8 +29,6 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
     forma_pago: existente?.forma_pago ?? '',
     pagado_por: existente?.pagado_por_empresa_id ?? '',
     concepto: existente?.concepto ?? '',
-    comprobante: existente?.comprobante ?? '',
-    observaciones: existente?.observaciones ?? '',
   })
   const set = (c: Partial<typeof f>) => setF((x) => ({ ...x, ...c }))
 
@@ -46,7 +44,7 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
   const tipo = datos?.tipos.find((t) => t.id === f.tipo_id)
   const lado = tipo && tipo.lado !== 'libre' ? tipo.lado : f.lado
   const esEndoso = Boolean(tipo?.es_endoso)
-  // Por defecto la entidad es la propia empresa de la cuenta.
+  // La entidad es la propia empresa de la cuenta: no se pide (solo el endoso necesita elegirlas).
   const entidadEmpresa = datos?.entidades.find((e) => e.empresa_id === f.empresa_id)?.id ?? ''
   const entidadId = f.entidad_id || (esEndoso ? '' : entidadEmpresa)
   const destinoId = f.entidad_destino || entidadEmpresa
@@ -67,8 +65,6 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
       fecha: f.fecha,
       tipo_id: f.tipo_id,
       concepto: f.concepto || null,
-      comprobante: f.comprobante || null,
-      observaciones: f.observaciones || null,
     }
 
     let error
@@ -178,26 +174,15 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
             </label>
           </>
         ) : (
-          <>
+          tipo?.lado === 'libre' && (
             <label>
-              Entidad (a quién factura / de quién cobra) *
-              <select required value={entidadId} onChange={(e) => set({ entidad_id: e.target.value })}>
-                <option value="">Seleccionar…</option>
-                {opcionesEntidad.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Columna
-              <select value={lado} disabled={Boolean(tipo && tipo.lado !== 'libre')} onChange={(e) => set({ lado: e.target.value })}>
+              ¿Va al Debe o al Haber? *
+              <select value={lado} onChange={(e) => set({ lado: e.target.value })}>
                 <option value="debe">Debe (facturado por el socio)</option>
                 <option value="haber">Haber (cobrado por el socio)</option>
               </select>
             </label>
-          </>
+          )
         )}
 
         <label>
@@ -236,11 +221,7 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
           </label>
         )}
         <label>
-          Comprobante
-          <input value={f.comprobante} onChange={(e) => set({ comprobante: e.target.value })} placeholder="Ej.: Factura C 0001-00000123" />
-        </label>
-        <label>
-          Concepto
+          Concepto (opcional)
           <input value={f.concepto} onChange={(e) => set({ concepto: e.target.value })} placeholder="Ej.: Honorarios marzo, cuota 2/3 arrendamiento" />
         </label>
       </div>
@@ -249,10 +230,6 @@ export function MovimientoSocioModal({ empresaId, socioId, existente, onCerrar, 
           Se registran dos líneas en el Haber: el cobro a quien pagó (+) y la entrega a quien se endosó (−). Se anulan juntas.
         </p>
       )}
-      <label className="full">
-        Observaciones
-        <textarea value={f.observaciones} onChange={(e) => set({ observaciones: e.target.value })} />
-      </label>
     </Modal>
   )
 }

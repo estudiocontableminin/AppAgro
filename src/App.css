@@ -1143,3 +1143,19 @@ tr.futuro td {
   margin-bottom: 0;
   border-bottom: 0;
 }
+
+/* Cuadro de stock: empresa, sus cultivos por campaña y el subtotal de la empresa. */
+tr.fila-grupo td {
+  padding-top: 14px;
+  font-weight: 700;
+  color: #29382f;
+  border-bottom: none;
+}
+table td.sangria {
+  padding-left: 36px;
+}
+tr.fila-subtotal td {
+  font-weight: 700;
+  color: #29382f;
+  background: #fafbf9;
+}

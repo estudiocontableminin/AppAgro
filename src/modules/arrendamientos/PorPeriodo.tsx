@@ -118,7 +118,7 @@ export function PorPeriodo({ empresaId }: { empresaId: string }) {
         </Card>
       ) : (
         porContrato.map(({ contrato, periodos }) => {
-          const u = contrato.unidad
+          const u = 't' as const
           const ajustes = datos.ajustes.filter((a) => a.contrato_id === contrato.id && (verAnulados || a.estado === 'vigente'))
           return (
             <Card
@@ -247,7 +247,7 @@ export function PorPeriodo({ empresaId }: { empresaId: string }) {
       {ajustando && (
         <AjusteModal
           contratoId={ajustando.contrato.id}
-          unidad={ajustando.contrato.unidad}
+          unidad="t"
           periodos={datos.periodos.filter((p) => p.contrato_id === ajustando.contrato.id)}
           periodoDesde={ajustando.periodo}
           existente={ajustando.existente}

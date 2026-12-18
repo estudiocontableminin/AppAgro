@@ -33,8 +33,8 @@ export function Contratos({ empresaId }: { empresaId: string }) {
         filtro={{ empresa_id: empresaId }}
         orden="fecha_inicio"
         onCambio={recargar}
-        // Los contratos suelen pactarse en qq de soja: se proponen por defecto.
-        valoresIniciales={{ unidad: 'qq', servicio_riego: false, cultivo_id: cultivos.find((c) => /soja/i.test(c.nombre))?.id ?? '' }}
+        // Todo se lleva en toneladas; por defecto, soja.
+        valoresIniciales={{ unidad: 't', servicio_riego: false, cultivo_id: cultivos.find((c) => /soja/i.test(c.nombre))?.id ?? '' }}
         calcular={(v) => {
           // Completa las toneladas a partir de hectáreas y qq/ha, si ambos están cargados.
           const ha = Number(v.superficie_ha)
@@ -49,17 +49,6 @@ export function Contratos({ empresaId }: { empresaId: string }) {
           { nombre: 'superficie_ha', etiqueta: 'Superficie (ha)', tipo: 'number', min: 0, paso: '0.01' },
           { nombre: 'qq_por_ha', etiqueta: 'Quintales por ha por año', tipo: 'number', min: 0, paso: '0.01' },
           { nombre: 'toneladas_anuales', etiqueta: 'Toneladas anuales pactadas', tipo: 'number', requerido: true, min: 0, paso: '0.001', ayuda: 'Se calcula sola con ha y qq/ha (1 t = 10 qq); podés corregirla.' },
-          {
-            nombre: 'unidad',
-            etiqueta: 'Unidad en que se pactó',
-            tipo: 'select',
-            requerido: true,
-            opciones: [
-              { valor: 't', texto: 'Toneladas' },
-              { valor: 'qq', texto: 'Quintales' },
-            ],
-            ayuda: 'Cobros y reportes del contrato se muestran en esta unidad.',
-          },
           { nombre: 'servicio_riego', etiqueta: 'Incluye servicio de riego', tipo: 'checkbox' },
           { nombre: 'activo', etiqueta: 'Activo', tipo: 'checkbox' },
           { nombre: 'fecha_inicio', etiqueta: 'Vigencia desde', tipo: 'date', requerido: true, ayuda: 'Define el año contractual (ej.: 01/09 → septiembre a agosto).' },
@@ -74,7 +63,7 @@ export function Contratos({ empresaId }: { empresaId: string }) {
             valor: (c) => (c.superficie_ha ? `${numero(c.superficie_ha)} ha${c.qq_por_ha ? ` × ${numero(c.qq_por_ha)} qq` : ''}` : ''),
             csv: (c) => c.superficie_ha,
           },
-          { titulo: 'Anual pactado', valor: (c) => enUnidad(c.toneladas_anuales, c.unidad), csv: (c) => Number(c.toneladas_anuales), derecha: true },
+          { titulo: 'Anual pactado (t)', valor: (c) => enUnidad(c.toneladas_anuales), csv: (c) => Number(c.toneladas_anuales), derecha: true },
           { titulo: 'Riego', valor: (c) => (c.servicio_riego ? 'Sí' : '') },
           { titulo: 'Vigencia', valor: (c) => `${fecha(c.fecha_inicio)} al ${fecha(c.fecha_fin)}` },
           { titulo: 'Estado', valor: (c) => (c.activo ? 'Activo' : 'Inactivo') },

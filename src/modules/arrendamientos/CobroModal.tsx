@@ -34,10 +34,9 @@ const finDeMes = (d: string) => {
 
 export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }: Props) {
   const { vias } = useApp()
-  const contratoInicial = contratos.find((c) => c.id === existente?.contrato_id)
-  // Cantidad y precio se cargan en la unidad del contrato (qq o t); se guardan en toneladas.
-  const factor = (unidad: string | undefined) => (unidad === 'qq' ? 10 : 1)
-  const fi = factor(contratoInicial?.unidad)
+  // Cantidad y precio se cargan y se guardan en toneladas.
+  const factor = (_unidad?: string) => 1
+  const fi = factor()
   const [f, setF] = useState({
     contrato_id: existente?.contrato_id ?? '',
     concepto: existente?.concepto ?? ('arrendamiento' as ConceptoCobro),
@@ -62,7 +61,7 @@ export function CobroModal({ contratos, existente, anio, onCerrar, onGuardado }:
   const [alicuotaManual, setAlicuotaManual] = useState(Boolean(existente))
 
   const contrato = contratos.find((c) => c.id === f.contrato_id)
-  const unidad = contrato?.unidad ?? 't'
+  const unidad: string = 't'
   const nombreUnidad = unidad === 'qq' ? 'quintales' : 'toneladas'
   const esGrano = f.concepto === 'arrendamiento'
 
